@@ -2726,6 +2726,32 @@ body:has(#authGate) #bootMsg{display:none}
 /* phones: a form field set to span 2 columns (Notes in planned conditioning) squeezed the first column to nothing in the 1-column form grid */
 @media(max-width:480px){.formgrid>.field[style*="grid-column"]{grid-column:1/-1!important}}
 @media(prefers-reduced-motion:reduce){#bootMsg .late{animation:none;opacity:1}}
+.db-hint{font-size:12px;line-height:1.3;color:var(--muted);margin:2px 2px 4px}
+.db-hint[hidden]{display:none}
+.draft-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px;border-left-color:var(--lv1,#e0b84a)}
+.draft-note.warn{border-left-color:var(--lv0,#e0584a);color:#f0d6d2}
+/* ===== Fix round: numbers were cut to one digit on phones =====
+   On a touch screen the - / + buttons are 36 px wide each, which left only 4-9 px for the number, so "10" showed as "1" or "0".
+   Wherever the logging card is narrow (phones up to 440 px, and the two-column page on tablets / small desktop windows from 851 to 1100 px) every set now takes two lines: set no. | weight | reps, then delete | RIR. In the Routine editor
+   (up to 560 px) the exercise name gets its own line and sets | reps | drop | delete sit under it. Layout only, no markup or logic change. */
+@media(max-width:440px),(min-width:851px) and (max-width:1100px){
+  .set-head,.set-row{grid-template-columns:34px minmax(0,1.25fr) minmax(0,1fr);gap:6px}
+  .set-head span:nth-child(n+4){display:none}
+  .set-row .rir{grid-column:2/4;grid-row:2;text-align:right;padding:9px 10px 9px 96px;background-repeat:no-repeat;background-position:10px center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='40'%3E%3Ctext x='0' y='25' font-family='sans-serif' font-size='13' fill='%238d8d99'%3ERIR~ (reps left)%3C/text%3E%3C/svg%3E")}
+  .set-row .rir::placeholder{color:transparent}
+  .set-row .x{grid-column:1;grid-row:2}
+  .stepper button{width:34px;min-width:34px}
+  .set-x{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:340px){
+  .stepper button{width:28px;min-width:28px}
+  .set-head,.set-row{grid-template-columns:30px minmax(0,1.25fr) minmax(0,1fr);gap:4px}
+  .set-no{width:30px}
+}
+@media(max-width:560px){
+  .exercise-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px 36px;gap:6px}
+  .exercise-row>:first-child{grid-column:1/-1}
+}
 </style>
 </head>
 
@@ -3585,6 +3611,70 @@ body:has(#authGate) #bootMsg{display:none}
     function assistLoads(e, date, everySet) {
       const bw = bodyweightOn(date || today());
       return workingSets(e).filter(x => (everySet || (x.setType !== "partial" && x.setType !== "assisted")) && x.w !== "" && x.w !== null && x.w !== undefined).map(x => ({ load: Math.max(0, bw - Math.max(0, +x.w)), r: +x.r })).filter(x => x.load > 0);
+    }
+
+    /* ---------- Fix round: assisted lifts follow ONE rule everywhere ----------
+       On an assisted machine (e.g. Assisted pull-up) the number typed is HELP, not load. The load you really move is bodyweight minus that help,
+       so less help = stronger. Everything below is worked out from the logged sets each time: nothing here is stored and no saved record is changed. */
+    function isAssistLift(name) { if (!name) return false; const st = standardOf(name); return !!st && st[3] === "assist" }
+    /* the set that moved the most = the least help typed. Sets with no help typed are "not recorded" and are skipped; partial-range and "Assisted"-type sets are left out, as in the strength numbers. */
+    function assistTop(e) {
+      let best = null;
+      workingSets(e).forEach(x => {
+        if (x.w === "" || x.w === null || x.w === undefined || !Number.isFinite(+x.w) || x.setType === "partial" || x.setType === "assisted") return;
+        const h = Math.max(0, +x.w), r = +x.r;
+        if (!best || h < best.help || (h === best.help && r > best.reps)) best = { help: h, reps: r };
+      });
+      return best;
+    }
+    /* the set the level is judged on (highest strength value, reps over 12 count as 12): same formula as liftValue */
+    function assistBestSet(entries, bw) {
+      let best = null;
+      entries.forEach(e => workingSets(e).forEach(x => {
+        if (x.w === "" || x.w === null || x.w === undefined || !Number.isFinite(+x.w) || !(bw > 0)) return;
+        const h = Math.max(0, +x.w), r = +x.r, v = (bw - h) * (1 + Math.min(r, 12) / 30) / bw;
+        if (!best || v > best.v) best = { help: h, reps: r, v };
+      }));
+      return best;
+    }
+    /* kg volume of one logged exercise. Normal lifts: the stored number, unchanged. Assisted lifts: the sum of (bodyweight - help) x reps, the same numbers the Progress chart's volume view uses. */
+    function entryVolume(e, date) {
+      if (!isAssistLift(e.name)) return +e.volume || 0;
+      return Math.round(assistLoads(e, date, true).reduce((a, x) => a + x.load * x.r, 0));
+    }
+    /* which bodyweight was used on a date and where it came from, said in words (never a silent guess) */
+    function bodyweightSource(date) {
+      const bw = bodyweightOn(date), n = Math.min(5, Object.keys(state.body || {}).filter(d => d <= date && +state.body[d].weight > 0).length), pw = +state.profile.weight;
+      if (n) return { kg: bw, kind: "recorded", short: "from your recorded weigh-ins", text: `${strFmt(bw)} kg bodyweight, ${n === 1 ? "your recorded weigh-in" : "the average of your last " + n + " recorded weigh-ins"}` };
+      if (pw > 0 && pw !== DEFAULTS.profile.weight) return { kg: bw, kind: "profile", short: "from your profile", text: `${strFmt(bw)} kg bodyweight from your profile (no weigh-in recorded)` };
+      return { kg: bw, kind: "default", short: "NOT RECORDED, app default", text: `${strFmt(bw)} kg bodyweight: NOT RECORDED, the app's default (log a weigh-in in Body & Fuel for accurate numbers)` };
+    }
+    /* the card summary line of an assisted lift (the typed number is shown as HELP, with the load it really moved) */
+    function assistHead(e, date) {
+      if (!isAssistLift(e.name)) return "";
+      const t = assistTop(e), src = bodyweightSource(date), v = entryVolume(e, date);
+      if (!t) return `Assistance <b>not recorded</b> (or only on partial sets) × ${e.reps} · ${e.sets} sets`;
+      return `Best <b>${strFmt(t.help)} kg assistance × ${t.reps}</b> · moves ${strFmt(Math.max(0, src.kg - t.help))} of ${strFmt(src.kg)} kg bodyweight${src.kind === "default" ? " (bodyweight NOT recorded, app default)" : ""} · ${e.sets} sets${v ? ` · vol ${v.toLocaleString()} kg` : ""}`;
+    }
+    /* the next level of an assisted lift as HELP at the reps of the best set (instead of a 1RM that is not a number on the machine) */
+    function assistNextText(b, best) {
+      if (b.next == null || !best) return "—";
+      const f = 1 + Math.min(best.reps, 12) / 30, a = Math.floor((b.bw - b.next * b.bw / f) * 2 + 1e-9) / 2;
+      if (a >= 0) return `${strFmt(a)} kg assistance or less at ${best.reps} reps`;
+      const r2 = Math.ceil((b.next - 1) * 30 - 1e-9);
+      return r2 <= 12 ? `no assistance at ${r2} reps or more` : "more than your bodyweight: unassisted pull-ups with extra weight";
+    }
+    function assistLevelNote(L, e, bw, date) {
+      const src = bodyweightSource(date);
+      if (L.next == null) return `<span class="muted small"> top tier on this scale (${esc(src.text)})</span>`;
+      return `<span class="muted small"> ${Math.round(L.frac * 100)}% of the way to the next level · next level at ${esc(assistNextText({ next: L.next, bw }, assistBestSet([e], bw)))} (${esc(src.text)})</span>`;
+    }
+    /* coach wording: on an assisted lift "add weight" would mean MORE help, so the advice is to take help off */
+    function adviceLabel(name, advice) { return advice === "Increase load" && isAssistLift(name) ? "Reduce assistance" : advice }
+    function adpOutLabel(name, outcome) { return outcome === "Add weight" && isAssistLift(name) ? "Reduce assistance" : outcome }
+    function adpTopText(name, e) {
+      if (!isAssistLift(name)) return `${e.weight || "load unknown"} kg · ${e.reps} reps`;
+      const t = assistTop(e); return t ? `${strFmt(t.help)} kg assistance · ${t.reps} reps` : `assistance not recorded · ${e.reps} reps`;
     }
 
     /* ---------- Phase 2: optional logging fields ----------
@@ -4625,11 +4715,13 @@ body:has(#authGate) #bootMsg{display:none}
       const lifts = L.lifts.length ? `<table class="lift-table"><thead><tr><th>Primary lift</th><th>Best (window)</th><th>Level</th><th>Next level</th></tr></thead><tbody>${L.lifts.map(b => {
         const t = nextTargetKg(b), val = b.mode === "reps" ? b.value + " reps" : (b.mode === "load" ? (b.value * b.bw).toFixed(0) + " kg" : (b.value * b.bw).toFixed(0) + " kg e1RM");
         const nxt = t == null ? "—" : (b.mode === "reps" ? t + " reps" : t + " kg" + (b.mode === "load" ? "" : " e1RM"));
+        const as = b.mode === "assist" ? assistBestSet((state.workouts[b.date] || []).filter(x => x.completed && x.name === b.name), b.bw) : null;
+        if (as) return `<tr><td>${esc(b.name)}</td><td>${strFmt(as.help)} kg assistance × ${as.reps}<div class="sub">${(b.value).toFixed(2)}× BW · moves ${strFmt(Math.max(0, b.bw - as.help))} of ${strFmt(b.bw)} kg bodyweight (${esc(bodyweightSource(b.date).short)})${b.next != null ? ` · ${Math.round(b.frac * 100)}% of the way to the next level` : ""}</div></td><td>${levelBadge(b.level)}</td><td>${esc(assistNextText(b, as))}</td></tr>`;
         return `<tr><td>${esc(b.name)}</td><td>${val}<div class="sub">${(b.value).toFixed(2)}${b.mode === "reps" ? "" : "× BW"}</div></td><td>${levelBadge(b.level)}</td><td>${nxt}</td></tr>`
       }).join("")}</tbody></table>` :
         `<div class="coach-empty">No logged lift with a weight maps to this muscle as a primary mover in the last ${state.settings.levelWeeks || 8} weeks. Log a set with weight and reps to place it on the scale.</div>`;
       const p = r.parts || {}, pct = k => p[k] == null ? "unknown" : Math.round(p[k] * 100) + "%";
-      $("muscleDetails").innerHTML = `<div class="row" style="gap:12px">${levelBadge(L.level)}<span class="muted small">window: last ${state.settings.levelWeeks || 8} weeks · bodyweight ${bodyweightOn(mapDate).toFixed(1)} kg</span></div>
+      $("muscleDetails").innerHTML = `<div class="row" style="gap:12px">${levelBadge(L.level)}<span class="muted small">window: last ${state.settings.levelWeeks || 8} weeks · bodyweight ${bodyweightOn(mapDate).toFixed(1)} kg${L.lifts.some(b => b.mode === "assist") ? " (" + bodyweightSource(mapDate).short + ")" : ""}</span></div>
   ${p4SummaryHtml(selectedMuscle, r, L)}
   <div style="margin:12px 0 4px">${lifts}</div>
   <h3 style="margin:16px 0 8px">This week's stimulus</h3>
@@ -4650,7 +4742,7 @@ body:has(#authGate) #bootMsg{display:none}
       for (const d of ds) { const e = (state.workouts[d] || []).find(x => x.completed && x.name === name && workingSets(x).length); if (e) return { ...e, date: d } }
       return null;
     }
-    function fmtSets(e) { return (e.setsLog || []).filter(s => !s.warm && +s.r > 0).map(s => `${s.w !== "" && +s.w > 0 ? s.w : "BW"}×${s.r}${s.rir !== "" && s.rir != null ? " @" + s.rir : ""}`).join(" · ") }
+    function fmtSets(e) { return (e.setsLog || []).filter(s => !s.warm && +s.r > 0).map(s => `${isAssistLift(e.name) ? (s.w === "" || s.w == null ? "assist ?" : s.w + " assist") : (s.w !== "" && +s.w > 0 ? s.w : "BW")}×${s.r}${s.rir !== "" && s.rir != null ? " @" + s.rir : ""}`).join(" · ") }
     function newEntry(name, tSets, tReps) {
       const n = Math.max(1, Math.min(8, +tSets || 3));
       return { id: uid(), name, targetSets: tSets, targetReps: tReps, completed: false, setsLog: Array.from({ length: n }, blankSet), technique: "", rom: "", restSec: "", type: DB[name] ? "compound" : "isolation", notes: "" };
@@ -4682,6 +4774,7 @@ body:has(#authGate) #bootMsg{display:none}
     <button type="button" class="icon danger" data-remove-ex title="Remove exercise">×</button>
   </div>
   <div class="prev-line" ${prev ? "" : "hidden"}><span>Last · ${prev ? esc(prev.date.slice(5)) : ""} — <b>${prev ? esc(fmtSets(prev)) : ""}</b></span><button type="button" class="linklike" data-use-last>use as start</button></div>
+  <div class="db-hint" ${isDumbbellLift(e.name) ? "" : "hidden"}>Weight: kg per dumbbell (one, not the pair)</div>
   <div class="set-head"><span>Set</span><span>kg</span><span>Reps</span><span title="Your own estimate">RIR~</span><span></span></div>
   <div class="sets">${sets.map((s, i) => setRowHtml(s, i, prev && prev.setsLog && prev.setsLog.filter(x => !x.warm)[i])).join("")}</div>
   <div class="ex-foot"><span class="ex-btns"><button type="button" data-add-set>＋ Set</button><button type="button" data-x-toggle aria-pressed="${showX}" title="Optional per-set details: type, RPE, pain, side">Set details</button></span><span class="ex-sum"></span></div>
@@ -4742,16 +4835,19 @@ body:has(#authGate) #bootMsg{display:none}
       updateDropBlock(card, e);
       if (!e.sets) { out.textContent = ""; return }
       const lv = levelFor(e.name, liftValue(e.name, e, bodyweightOn(selectedDate))), pe = perfE1rm(e.name, e, selectedDate);
-      out.innerHTML = `Top <b>${e.weight ? e.weight + " kg" : "BW"} × ${e.reps}</b> · ${e.sets} sets${e.volume ? ` · vol ${e.volume.toLocaleString()} kg` : ""}${pe ? ` · e1RM ${pe}` : ""}${lv ? ` · <span class="lvl-inline" style="--c:var(--lv${lv.level})">${LEVELS[lv.level].short}</span>` : ""}`;
+      out.innerHTML = `${assistHead(e, selectedDate) || `Top <b>${e.weight ? e.weight + " kg" : "BW"} × ${e.reps}</b> · ${e.sets} sets${e.volume ? ` · vol ${e.volume.toLocaleString()} kg` : ""}`}${pe ? ` · e1RM ${pe}` : ""}${lv ? ` · <span class="lvl-inline" style="--c:var(--lv${lv.level})">${LEVELS[lv.level].short}</span>` : ""}`;
     }
     function updateSessionSummary() {
       const es = readActualRows(), done = es.filter(e => e.completed);
-      $("sessionSum").innerHTML = `<span><b>${done.length}</b>/${es.length} exercises</span><span><b>${done.reduce((a, e) => a + (+e.sets || 0), 0)}</b> working sets</span><span><b>${done.reduce((a, e) => a + (e.volume || 0), 0).toLocaleString()}</b> kg volume</span>`;
+      $("sessionSum").innerHTML = `<span><b>${done.length}</b>/${es.length} exercises</span><span><b>${done.reduce((a, e) => a + (+e.sets || 0), 0)}</b> working sets</span><span><b>${done.reduce((a, e) => a + entryVolume(e, selectedDate), 0).toLocaleString()}</b> kg volume${done.some(e => isAssistLift(e.name)) ? ' <span class="muted small">(assisted lifts: bodyweight − assistance)</span>' : ""}</span>`;
     }
+    /* Fix round: a dumbbell exercise is one whose name says dumbbell, or whose equipment starts with dumbbell(s). The weight typed there is ONE dumbbell (the whole app already reads it that way). Only used to show a hint. */
+    function isDumbbellLift(name) { if (!name) return false; return /dumbbell/i.test(name) || /^dumbbells?\b/i.test(String(exerciseMeta(name).equipment || "")) }
     function refreshCardMeta(card) {
       const name = card.querySelector('[data-k="name"]').value.trim(), prev = name ? lastEntryBefore(name, selectedDate) : null, pl = card.querySelector(".prev-line");
       pl.hidden = !prev; if (prev) pl.querySelector("span").innerHTML = `Last · ${esc(prev.date.slice(5))} — <b>${esc(fmtSets(prev))}</b>`;
       card.querySelector(".unmapped").hidden = !(name && !DB[name]);
+      const dbh = card.querySelector(".db-hint"); if (dbh) dbh.hidden = !isDumbbellLift(name);
       const ph = prev && prev.setsLog ? prev.setsLog.filter(x => !x.warm) : [];
       card.querySelectorAll(".set-row").forEach((r, i) => { const p = ph[i] || {}; r.querySelector('[data-s="w"]').placeholder = (p.w !== undefined && p.w !== "") ? p.w : "kg"; r.querySelector('[data-s="r"]').placeholder = (p.r !== undefined && p.r !== "") ? p.r : "reps" });
       card._prev = prev;
@@ -4930,19 +5026,20 @@ body:has(#authGate) #bootMsg{display:none}
       const name = sel.value, metric = pm.value || "e1rm", label = PROGRESS_METRICS.find(m => m[0] === metric)[1];
       const entries = Object.entries(state.workouts).sort((a, b) => a[0].localeCompare(b[0])).flatMap(([date, arr]) => arr.filter(e => e.completed && e.name === name).map(e => ({ date, e })));
       const assistLift = (standardOf(name) || [])[3] === "assist";   /* the typed weight is help, so the chart uses bodyweight minus help */
-      const val = (e, date) => metric === "e1rm" ? perfE1rm(name, e, date) : assistLift && metric === "top" ? Math.max(0, ...assistLoads(e, date).map(x => x.load)) : assistLift && metric === "volume" ? Math.round(assistLoads(e, date, true).reduce((a, x) => a + x.load * x.r, 0)) : metric === "top" ? +e.weight || 0 : metric === "volume" ? +e.volume || 0 : +e.reps || 0;
+      const val = (e, date) => metric === "e1rm" ? perfE1rm(name, e, date) : assistLift && metric === "top" ? Math.max(0, ...assistLoads(e, date).map(x => x.load)) : assistLift && metric === "volume" ? Math.round(assistLoads(e, date, true).reduce((a, x) => a + x.load * x.r, 0)) : metric === "top" ? +e.weight || 0 : metric === "volume" ? +e.volume || 0 : assistLift ? ((assistTop(e) || {}).reps || +e.reps || 0) : +e.reps || 0;
       let max = 0; const pts = entries.map(({ date, e }) => { const y = val(e, date), pr = max > 0 && y > max; if (y > max) max = y; return { x: date, y, pr } }).filter(p => p.y > 0);
       drawChart($("progressChart"), { title: label + (assistLift && metric !== "reps" ? " (bodyweight − help)" : "") + (name && names.length ? " · " + name : ""), series: [{ name: label, pts, color: CH.line }], empty: "Log a completed set with weight and reps to see progress here." });
       const prs = pts.filter(p => p.pr);
       let lvl = "";
-      if (entries.length && standardOf(name)) { const last = entries[entries.length - 1], bw = bodyweightOn(last.date), L = levelFor(name, liftValue(name, last.e, bw)); if (L) { const b = { ...L, bw }, t = nextTargetKg(b); lvl = `<span class="lvl-badge" style="--c:var(--lv${L.level})">${LEVELS[L.level].name}</span>${t != null ? `<span class="muted small"> next level at ${t} ${L.mode === "reps" ? "reps" : "kg" + (L.mode === "load" ? "" : " e1RM")} (bodyweight ${bw.toFixed(1)} kg)</span>` : `<span class="muted small"> top tier on this scale</span>`}` } }
+      if (entries.length && standardOf(name)) { const last = entries[entries.length - 1], bw = bodyweightOn(last.date), L = levelFor(name, liftValue(name, last.e, bw)); if (L) { const b = { ...L, bw }, t = nextTargetKg(b); lvl = `<span class="lvl-badge" style="--c:var(--lv${L.level})">${LEVELS[L.level].name}</span>${L.mode === "assist" ? assistLevelNote(L, last.e, bw, last.date) : t != null ? `<span class="muted small"> next level at ${t} ${L.mode === "reps" ? "reps" : "kg" + (L.mode === "load" ? "" : " e1RM")} (bodyweight ${bw.toFixed(1)} kg)</span>` : `<span class="muted small"> top tier on this scale</span>`}` } }
       $("progressLevel").innerHTML = lvl;
       $("progressPR").innerHTML = pts.length ? `<div class="pr-strip"><span><b>${Math.max(...pts.map(p => p.y))}</b> best</span><span><b>${pts[pts.length - 1].y}</b> latest</span><span><b>${prs.length}</b> PR${prs.length === 1 ? "" : "s"} ★</span>${pts.length > 1 ? `<span><b>${(pts[pts.length - 1].y - pts[0].y >= 0 ? "+" : "") + (Math.round((pts[pts.length - 1].y - pts[0].y) * 10) / 10)}</b> since first log</span>` : ""}</div>` : "";
       $("progressCaption").innerHTML = entries.length ? entries.slice().reverse().slice(0, 12).map(({ date, e }) => `<div class="hist-row"><span class="muted">${date}</span><span>${esc(fmtSets(e) || `${e.weight || "?"} kg × ${e.reps || "?"} × ${e.sets || "?"}`)}</span></div>`).join("") : "No comparable records for this exercise yet.";
       /* Phase 5: strength analysis for the selected exercise (a failure here must never break the rest of this page) */
       try { renderStrengthPanel(name) } catch (err) { console.error("Strength analysis failed", err); const sb = $("strengthBox"); if (sb) sb.innerHTML = "<h2>Strength analysis</h2><p class='p4-sug'>The strength analysis could not be calculated. Your logs are not affected.</p>" }
-      const weeks = {}; Object.entries(state.workouts).forEach(([d, a]) => { const w = weekStart(d); weeks[w] = weeks[w] || { sets: 0, vol: 0 }; a.filter(e => e.completed).forEach(e => { weeks[w].sets += (+e.sets || 0); weeks[w].vol += (+e.volume || 0) }) });
+      const weeks = {}; Object.entries(state.workouts).forEach(([d, a]) => { const w = weekStart(d); weeks[w] = weeks[w] || { sets: 0, vol: 0 }; a.filter(e => e.completed).forEach(e => { weeks[w].sets += (+e.sets || 0); weeks[w].vol += entryVolume(e, d) }) });
       $("weeklyHistory").innerHTML = Object.entries(weeks).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([w, o]) => `<div class="between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>${w}</span><span><b>${o.sets}</b> sets${o.vol ? ` · ${o.vol.toLocaleString()} kg` : ""}</span></div>`).join("") || "<span class='muted small'>No history yet.</span>";
+      if (Object.values(state.workouts).flat().some(e => e.completed && isAssistLift(e.name))) $("weeklyHistory").insertAdjacentHTML("beforeend", "<div class='muted small' style='margin-top:6px'>Assisted lifts count as bodyweight − assistance (the bodyweight used is shown on each assisted lift).</div>");
       const runs = Object.entries(state.runs).sort((a, b) => a[0].localeCompare(b[0])).flatMap(([d, a]) => a.filter(x => x.completed).map(x => ({ date: d, duration: +x.duration || 0, distance: +x.distance || 0 })));
       drawChart($("runChart"), { title: "Conditioning duration (min)", series: [{ name: "min", kind: "bars", pts: runs.filter(r => r.duration > 0).map(r => ({ x: r.date, y: r.duration })), color: CH.line2, fill: "rgba(181,123,255,.6)" }] });
       $("runHistory").textContent = `${runs.length} sessions · ${runs.reduce((a, x) => a + x.duration, 0)} minutes · ${runs.some(x => x.distance) ? runs.reduce((a, x) => a + x.distance, 0).toFixed(1) + " km recorded" : "distance not consistently recorded"}`;
@@ -6371,6 +6468,7 @@ body:has(#authGate) #bootMsg{display:none}
       /* how many working sets reached the top of the target range (partial, assisted and back-off sets do not count): load goes up only when ALL planned sets did */
       const hit = target ? workingSets(last).filter(x => x.setType !== "partial" && x.setType !== "assisted" && x.setType !== "backoff" && +x.r >= target.max).length : 0;
       let load = +last.weight || 0, reps = +last.reps || 0, sets = +last.sets || 0, rir = last.rir === "" || last.rir == null ? null : +last.rir, rom = last.rom || "unknown", technique = last.technique || "unknown", restSec = +last.restSec || 0;
+      const asTop = isAssistLift(name) ? assistTop(last) : null; if (asTop) { load = asTop.help; reps = asTop.reps }   /* assisted lift: the best set is the one with the LEAST help */
       let advice = "Maintain and collect more performance data", why = "Only one recent record is available; there is not enough comparable information to justify a load or volume increase.", confidence = "Low", next = "Repeat the same load and record RIR, ROM, technique consistency and rest interval.";
       if (technique === "changed") { why = "Technique was flagged as changed in the latest log, so load progression cannot be judged reliably."; next = "Repeat the exercise with consistent technique, then reassess."; return { name, advice, why, confidence, next, last, history, target }; }
       if (history.trend === "declining" && rir !== null && rir <= 1 && rom === "yes") {
@@ -6387,6 +6485,10 @@ body:has(#authGate) #bootMsg{display:none}
         advice = "Maintain current load; review technique or ROM"; why = history.reason + " Check exercise order, rest periods, equipment, technique and effort before attributing the change to fatigue."; confidence = "Low"; next = "Repeat under comparable conditions and record RIR/ROM.";
       } else if (rir !== null && rir === 0) {
         advice = "Maintain current load"; why = "The latest set was recorded at RIR 0. Do not automatically increase load; first confirm that the prescribed effort and technique remain appropriate."; confidence = "Moderate"; next = "Repeat the load with controlled technique and the intended effort target.";
+      }
+      if (isAssistLift(name)) {   /* wording only: for help-based lifts "more load" means LESS assistance */
+        if (advice === "Increase load") { why = why.replace("supports a small load increase.", "supports using a little less assistance (less help means more of your bodyweight is lifted)."); next = asTop && asTop.help === 0 ? "You already log 0 kg of assistance, so there is none left to take off. Next step: unassisted pull-ups, or more repetitions." : "Take off the smallest step of assistance the machine allows (roughly 2–5% of the load you really move, which is bodyweight minus the assistance), then work back through the rep range." }
+        else if (advice === "Increase repetitions") { why = why.replace("Adding load is supported", "Taking assistance off is supported").replace(/^Latest record: (\d+(\.\d+)?) kg · /, "Latest record: $1 kg assistance · "); next = next.replace("Keep the load at", "Keep the assistance at") }
       }
       return { name, advice, why, confidence, next, last, history, target };
     }
@@ -6493,7 +6595,7 @@ body:has(#authGate) #bootMsg{display:none}
     }
     function adpEntryLine(e) {
       const n = workingSets(e).length || (+e.sets || 0), w = adpNum(e.weight), pn = adpPainMax(e);
-      return `${e.date}: ${adpS(n, "set")}, ${w ? adpKg(w) + " kg" : "no load recorded"} × ${e.reps || "?"} reps (top set), ${e.rir === "" || e.rir == null ? "RIR not recorded" : "RIR " + e.rir}, ${e.rom === "yes" ? "full range" : e.rom === "no" ? "partial range" : "range not recorded"}, ${e.technique === "changed" ? "technique changed" : e.technique === "consistent" ? "technique consistent" : "technique not recorded"}, ${pn === null ? "pain not recorded" : "pain up to " + pn + "/10"}`;
+      return `${e.date}: ${adpS(n, "set")}, ${isAssistLift(e.name) ? (assistTop(e) ? `${adpKg(assistTop(e).help)} kg assistance × ${assistTop(e).reps} reps (best set = least assistance)` : `assistance not recorded × ${e.reps || "?"} reps`) : `${w ? adpKg(w) + " kg" : "no load recorded"} × ${e.reps || "?"} reps (top set)`}, ${e.rir === "" || e.rir == null ? "RIR not recorded" : "RIR " + e.rir}, ${e.rom === "yes" ? "full range" : e.rom === "no" ? "partial range" : "range not recorded"}, ${e.technique === "changed" ? "technique changed" : e.technique === "consistent" ? "technique consistent" : "technique not recorded"}, ${pn === null ? "pain not recorded" : "pain up to " + pn + "/10"}`;
     }
     /* two exercises that do the same job: same main muscles, same helping muscles and the same set-up facts */
     function adpIdentical(a, b) {
@@ -6584,6 +6686,15 @@ body:has(#authGate) #bootMsg{display:none}
       }
       /* 5. otherwise the older rules decide: add weight / add reps / hold */
       const adv = legacy.advice;
+      if (adv === "Increase load" && isAssistLift(name)) {
+        const at = assistTop(last), src = bodyweightSource(last.date), moved = at ? Math.max(0, src.kg - at.help) : 0;
+        out.records.push(`Planned: ${sets || "?"} sets; this session reached the top of the rep range on ${legacy.target ? "every planned set" : "the planned sets"}.`);
+        if (at && at.help === 0) return done("Add reps", "You already log 0 kg of assistance, so there is none left to take off. Aim for more repetitions, or move to the unassisted pull-up. The routine stores sets and reps, not weights, so Accept only records your decision.", legacy.why, legacy.confidence, "mine");
+        const range = at && moved > 0 ? ` (2–5% of the ${adpKg(moved)} kg you really move is about ${adpKg(moved * 0.02)}–${adpKg(moved * 0.05)} kg less help, so ${adpKg(at.help)} kg becomes about ${adpKg(Math.max(0, at.help - moved * 0.05))}–${adpKg(Math.max(0, at.help - moved * 0.02))} kg; use the smallest step your machine allows${src.kind === "default" ? "; your bodyweight is not recorded, so this uses the app's default" : ""})` : "";
+        const r = done("Add weight", `Next session use a little less assistance${range}, then work back up through the rep range. Less assistance means you lift more of your own bodyweight. Change only the assistance; keep sets and reps as planned. The routine stores sets and reps, not weights, so Accept only records your decision.`, legacy.why, legacy.confidence, "load");
+        r.benefit = "Lifts more of your own bodyweight in small steps, changing only the assistance (not sets and reps together)."; r.downside = "One good session can overstate what you can repeat. If form or range suffers with less help, go back to the old assistance.";
+        return r;
+      }
       if (adv === "Increase load") {
         const w = adpNum(last.weight), range = w ? ` (2–5% of ${adpKg(w)} kg is about ${adpKg(w * 1.02)}–${adpKg(w * 1.05)} kg; use the smallest step your equipment allows)` : "";
         out.records.push(`Planned: ${sets || "?"} sets; this session reached the top of the rep range on ${legacy.target ? "every planned set" : "the planned sets"}.`);
@@ -6600,8 +6711,8 @@ body:has(#authGate) #bootMsg{display:none}
       const all = adpExerciseAll(model).filter(x => x.outcome !== "Hold" || x.legacy.advice !== "Maintain and collect more performance data" || (x.last && x.last.rir !== ""));
       const rank = o => ({ "Change exercise": 0, "Reduce": 1, "Fix technique": 2, "Add weight": 3, "Add reps": 4, "Hold": 5 })[o];
       return all.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x.outcome) - rank(b.x.outcome) || a.i - b.i).slice(0, 5).map(({ x }) => ({
-        key: "progress|" + x.name + "|" + wk, title: `${x.name}: ${x.outcome}`, type: "Progression", outcome: x.outcome, kind: "exercise", subject: x.name,
-        observation: x.reason, history: `Latest log ${x.last.date}: ${x.last.weight || "load unknown"} kg · ${x.last.reps} reps · ${x.last.sets} sets · RIR ${x.last.rir === "" ? "unknown" : x.last.rir} · ROM ${x.last.rom || "unknown"}.`,
+        key: "progress|" + x.name + "|" + wk, title: `${x.name}: ${adpOutLabel(x.name, x.outcome)}`, type: "Progression", outcome: x.outcome, kind: "exercise", subject: x.name,
+        observation: x.reason, history: `Latest log ${x.last.date}: ${adpTopText(x.name, x.last)} · ${x.last.sets} sets · RIR ${x.last.rir === "" ? "unknown" : x.last.rir} · ROM ${x.last.rom || "unknown"}.`,
         interpretation: "This is a next-session target based on the stored performance record, not a forecast of what you will actually lift.", action: x.change, benefit: x.benefit, downside: x.downside, confidence: x.confidence,
         records: x.records, evidence: ADP_EV[x.ev], draftSpec: x.draftSpec, alts: x.alts.map(c => ({ name: c.name, why: c.why, fits: adpFits(x.name, c.name) }))
       }));
@@ -6789,7 +6900,7 @@ body:has(#authGate) #bootMsg{display:none}
     function renderProgressionPanel(model) {
       let items; try { items = adpExerciseAll(model).slice(0, 8) } catch (err) { return renderProgressionPanelBase(model) }
       if (!items.length) return `<div class="coach-empty">No completed exercise records are available for a progression recommendation this week. Log load, repetitions, sets, RIR and ROM.</div>`;
-      return items.map(x => `<div class="coach-report-section"><div class="between"><b>${esc(x.name)}</b><span class="coach-tag">${esc(x.outcome)}</span></div><p>${esc(x.reason)}</p><p><b>Proposed change:</b> ${esc(x.change)}</p>${adpRecordsHtml(x.records)}${adpAltsHtml(x.alts.map(c => ({ name: c.name, fits: adpFits(x.name, c.name) })))}<p class="small muted">Confidence: ${esc(x.confidence)} · Last record ${esc(x.last.date)}. This is a suggested target, not a completed record. Accept, edit or reject it in the recommendation cards below.</p></div>`).join("");
+      return items.map(x => `<div class="coach-report-section"><div class="between"><b>${esc(x.name)}</b><span class="coach-tag">${esc(adpOutLabel(x.name, x.outcome))}</span></div><p>${esc(x.reason)}</p><p><b>Proposed change:</b> ${esc(x.change)}</p>${adpRecordsHtml(x.records)}${adpAltsHtml(x.alts.map(c => ({ name: c.name, fits: adpFits(x.name, c.name) })))}<p class="small muted">Confidence: ${esc(x.confidence)} · Last record ${esc(x.last.date)}. This is a suggested target, not a completed record. Accept, edit or reject it in the recommendation cards below.</p></div>`).join("");
     }
 
     /* ---------- the before/after draft. A draft is only a proposal kept in the coaching state; it becomes a routine version only through saveCoachDraft. ---------- */
@@ -6854,7 +6965,7 @@ body:has(#authGate) #bootMsg{display:none}
       insuff.forEach(x => push({ key: "muscle-low|" + x.id + "|" + m.week.start, title: `Review ${x.name} training input`, type: "Muscle volume", observation: x.reason, history: `Direct ${x.direct.toFixed(1)} · Secondary ${x.secondary.toFixed(1)} · Indirect ${x.indirect.toFixed(1)} estimated sets; frequency ${x.frequency} day(s).`, interpretation: "This is a potential low-input flag based on logged sets, not a biological measurement. Compounds, exercise execution and missing sessions can change the interpretation.", action: "First verify that all sessions were logged and that the mapped exercises were performed with appropriate range of motion and effort. Only then consider a small programme adjustment.", benefit: "Identifies a possible training gap without automatically adding sets.", downside: "A volume flag may be misleading if exercise logs or muscle mappings are incomplete.", confidence: x.confidence }));
       excess.forEach(x => { let routineChange = findRoutineSetAdjustment(x.id, m.date); push({ key: "muscle-high|" + x.id + "|" + m.week.start, title: `Review ${x.name} workload and recovery`, type: "Muscle volume", weekStart: m.week.start, observation: x.reason, history: `${x.total.toFixed(1)} estimated effective sets across ${x.frequency} training day(s); direct ${x.direct.toFixed(1)}, secondary ${x.secondary.toFixed(1)}, indirect ${x.indirect.toFixed(1)} estimated sets; peak session ${x.peakSession.toFixed(1)} sets; mapped exercises: ${[...x.exercises].join(", ") || "not recorded"}.`, interpretation: "Volume is considered alongside reported recovery and performance. A high set estimate alone does not prove that the workload is excessive.", action: routineChange ? `A draft option is available: remove one set from ${routineChange.old.name} on ${DAYS[routineChange.day]}. Accepting creates a draft only; it does not change the routine until confirmed.` : "Do not add more work. Review exercise overlap, session concentration and the relevant performance trend before making a small reduction.", benefit: "May reduce unnecessary fatigue while retaining useful training exposure.", downside: "Reducing volume without confirming the pattern can remove productive work.", confidence: x.confidence, routineChange }); });
       let progression = [];[...new Set(m.rawEntries.map(e => e.name))].forEach(n => { let a = progressionAdvice(n, m.date, coachWeeks(m.date, 3).flatMap(w => w.days)); if (a) progression.push(a) });
-      progression.filter(x => x.advice !== "Maintain and collect more performance data" || x.last?.rir !== "").slice(0, 5).forEach(x => push({ key: "progress|" + x.name + "|" + m.week.start, title: `${x.name}: ${x.advice}`, type: "Progression", observation: x.why, history: `Latest log ${x.last.date}: ${x.last.weight || "load unknown"} kg · ${x.last.reps} reps · ${x.last.sets} sets · RIR ${x.last.rir === "" ? "unknown" : x.last.rir} · ROM ${x.last.rom || "unknown"}.`, interpretation: "This is a next-session target based on the stored performance record, not a forecast of what you will actually lift.", action: x.next, benefit: "Supports gradual, exercise-specific progression without automatically adding load and volume together.", downside: "The recommendation may be less reliable if technique, rest periods, equipment or exercise order changed.", confidence: x.confidence }));
+      progression.filter(x => x.advice !== "Maintain and collect more performance data" || x.last?.rir !== "").slice(0, 5).forEach(x => push({ key: "progress|" + x.name + "|" + m.week.start, title: `${x.name}: ${adviceLabel(x.name, x.advice)}`, type: "Progression", observation: x.why, history: `Latest log ${x.last.date}: ${adpTopText(x.name, x.last)} · ${x.last.sets} sets · RIR ${x.last.rir === "" ? "unknown" : x.last.rir} · ROM ${x.last.rom || "unknown"}.`, interpretation: "This is a next-session target based on the stored performance record, not a forecast of what you will actually lift.", action: x.next, benefit: "Supports gradual, exercise-specific progression without automatically adding load and volume together.", downside: "The recommendation may be less reliable if technique, rest periods, equipment or exercise order changed.", confidence: x.confidence }));
       if (m.running.kind === "review") push({ key: "run-interaction|" + m.week.start, title: "Review demanding run placement", type: "Conditioning", observation: m.running.interaction, history: `${m.running.runs.length} run(s), ${m.running.duration} min, ${m.running.hasDistance ? m.running.distance.toFixed(2) + " km" : "distance not recorded"}; ${m.running.legDeclines} leg exercise decline(s).`, interpretation: "Temporal proximity and performance changes may be associated, but the records cannot prove causation.", action: "Consider separating the demanding run and leg session by an additional recovery day or reducing run intensity only if the pattern repeats.", benefit: "May improve lower-body session quality while retaining aerobic conditioning.", downside: "Changing running placement can disrupt schedule or conditioning goals; the association is currently uncertain.", confidence: m.running.confidence });
       if (m.programme.duplicates.length || m.programme.gaps.length || m.programme.overlap.length) {
         let notes = [...m.programme.duplicates, ...m.programme.overlap.map(x => `${x.muscle}: ${x.exercises.join(", ")} share primary mapping and ${x.pattern}; verify whether their setups/resistance profiles are intentionally complementary.`), ...(m.programme.gaps.length ? [`Possible pattern gaps: ${m.programme.gaps.join(", ")}.`] : [])];
@@ -6887,7 +6998,7 @@ body:has(#authGate) #bootMsg{display:none}
     function renderProgressionPanelBase(model) {
       let names = [...new Set(model.rawEntries.map(e => e.name))], items = names.map(n => progressionAdvice(n, model.date, coachWeeks(model.date, 3).flatMap(w => w.days))).filter(Boolean).slice(0, 8);
       if (!items.length) return `<div class="coach-empty">No completed exercise records are available for a progression recommendation this week. Log load, repetitions, sets, RIR and ROM.</div>`;
-      return items.map(x => `<div class="coach-report-section"><div class="between"><b>${esc(x.name)}</b><span class="coach-tag">${esc(x.advice)}</span></div><p>${esc(x.why)}</p><p><b>Next session:</b> ${esc(x.next)}</p><p class="small muted">Confidence: ${x.confidence} · Last record ${esc(x.last.date)}. This is a suggested target, not a completed record.</p></div>`).join("");
+      return items.map(x => `<div class="coach-report-section"><div class="between"><b>${esc(x.name)}</b><span class="coach-tag">${esc(adviceLabel(x.name, x.advice))}</span></div><p>${esc(x.why)}</p><p><b>Next session:</b> ${esc(x.next)}</p><p class="small muted">Confidence: ${x.confidence} · Last record ${esc(x.last.date)}. This is a suggested target, not a completed record.</p></div>`).join("");
     }
     /* ===== Phase 10: the reference list =====
        A small, fixed list (the same 23 sources the Settings evidence list already used). Each one was checked against its publisher or
@@ -7810,6 +7921,79 @@ body:has(#authGate) #bootMsg{display:none}
       } else if (client) setSyncStatus("LOCAL ONLY", "Not syncing to your account");
       if (client) addAccountUI(window.__atlasCloud ? email : "");
     }
+    /* ===== Fix round: unsaved entries in the session logger survive an accidental reload =====
+       What is typed in the session editor is copied, shortly after each change, into its OWN device-only key (like the timer's trainingAtlas_timer_v1).
+       It is not part of the workout record, is never synced, and never replaces saved data by itself: after a reload it is shown as unsaved entries
+       (with a Discard button) and only the Save button writes to the real log. Only NEW functions are used here; no existing save/load/sync/sign-in function is edited.
+       Account safety is the same rule as the timer: a draft carries its owner, another account's draft is put away (not deleted) and never shown. */
+    const LD_KEY = "trainingAtlas_logdraft_v1", LD_ASIDE = "trainingAtlas_logdraftAside_";
+    let ldBase = "", ldTimer = null, ldWarned = false, ldPending = null;
+    function ldOwner() { try { return cloudUser && cloudUser.id ? String(cloudUser.id) : "local" } catch (e) { return "local" } }
+    function ldNorm(rows) { return JSON.stringify((rows || []).map(r => { const c = { ...r }; delete c.id; return c })) }
+    function ldParse(raw) { try { const d = JSON.parse(raw); return d && d.v === 1 && typeof d.owner === "string" && d.drafts && typeof d.drafts === "object" && !Array.isArray(d.drafts) ? d : null } catch (e) { return null } }
+    function ldDoc(owner) { /* this account's draft document; another account's is put away under its owner's name first and is never returned */
+      let raw = localStorage.getItem(LD_KEY), d = raw === null ? null : ldParse(raw);
+      if (raw !== null && d && d.owner !== owner) { putChecked(LD_ASIDE + d.owner, raw); localStorage.removeItem(LD_KEY); raw = null; d = null }
+      if (raw === null) { const a = localStorage.getItem(LD_ASIDE + owner), ad = a === null ? null : ldParse(a); if (ad && ad.owner === owner) { putChecked(LD_KEY, a); localStorage.removeItem(LD_ASIDE + owner); d = ad } }
+      return d || { v: 1, owner, drafts: {} };
+    }
+    function ldSave(doc) {
+      Object.keys(doc.drafts).sort((a, b) => doc.drafts[a].at < doc.drafts[b].at ? 1 : -1).slice(5).forEach(k => delete doc.drafts[k]);   /* newest five days only */
+      if (!Object.keys(doc.drafts).length) { localStorage.removeItem(LD_KEY); return }
+      const cur = localStorage.getItem(LD_KEY); if (cur !== null && !ldParse(cur)) putChecked(LD_KEY + "_damaged", cur);   /* an unreadable earlier draft is kept, not overwritten */
+      putChecked(LD_KEY, JSON.stringify(doc));
+    }
+    function ldNote(html, warn) {
+      const ed = document.getElementById("sessionEditor"); if (!ed) return;
+      const old = document.getElementById("draftNote"); if (old) old.remove();
+      ed.insertAdjacentHTML("afterbegin", `<div class="notice draft-note${warn ? " warn" : ""}" id="draftNote" role="status">${html}</div>`);
+      if (ldObs) ldObs.takeRecords();
+    }
+    function ldWrite(rows) {
+      try { const o = ldOwner(), doc = ldDoc(o); doc.drafts[selectedDate] = { at: new Date().toISOString(), rows }; ldSave(doc); ldWarned = false; const w = document.getElementById("draftNote"); if (w && w.classList.contains("warn")) w.remove() }
+      catch (e) {
+        if (!ldWarned) { ldWarned = true; toast("Could not keep your unsaved entries on this device (the browser refused to store them). Press Save to keep them in your log.", "warn") }
+        ldNote("<span>Your unsaved entries could <b>not</b> be kept on this device if the page reloads. Press Save to keep them in your log.</span>", true);
+      }
+    }
+    function ldDrop(date) { try { const o = ldOwner(), doc = ldDoc(o); if (doc.drafts[date]) { delete doc.drafts[date]; ldSave(doc) } } catch (e) { } }
+    function ldFlush() {
+      if (ldTimer) { clearTimeout(ldTimer); ldTimer = null }
+      if (!document.getElementById("actualRows")) return;
+      let rows; try { rows = readActualRows() } catch (e) { return }
+      if (ldNorm(rows) === ldBase) ldDrop(selectedDate); else ldWrite(rows);
+    }
+    function ldSchedule() { if (ldTimer) clearTimeout(ldTimer); ldTimer = setTimeout(ldFlush, 300) }
+    function ldValid(r) { return r && Array.isArray(r.rows) && r.rows.every(x => x && typeof x === "object" && typeof x.name === "string" && Array.isArray(x.setsLog)) }
+    function ldSettle() { /* runs after the session editor has been (re)built: judge a Save/Delete that just happened, set the baseline, restore a draft */
+      const p = ldPending; ldPending = null;
+      if (p) { const now = JSON.stringify(state.workouts[p.date] || null); if (p.kind === "save" ? now !== p.before : (p.before !== "null" && now === "null")) ldDrop(p.date) }
+      const root = document.getElementById("actualRows"); if (!root) return;
+      ldBase = ldNorm(readActualRows());
+      let r = null; try { r = ldDoc(ldOwner()).drafts[selectedDate] || null } catch (e) { r = null }
+      if (!r || !ldValid(r)) return;
+      if (ldNorm(r.rows) === ldBase) { ldDrop(selectedDate); return }   /* nothing unsaved */
+      const had = !!state.workouts[selectedDate], t = new Date(r.at), hh = isNaN(t) ? "earlier" : String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+      root.innerHTML = r.rows.map(e => exCardHtml(e, selectedDate)).join("");
+      document.querySelectorAll("#actualRows .ex-card").forEach(updateCardSummary); updateSessionSummary();
+      ldNote(`<span>Restored unsaved entries from ${hh}.${had ? " Your saved session for this date is unchanged until you press Save." : ""}</span> <button type="button" class="linklike" id="draftDiscard">Discard</button>`, false);
+    }
+    const ldObs = (typeof MutationObserver === "function" && document.getElementById("sessionEditor")) ? new MutationObserver(recs => { if (recs.every(r => [...r.addedNodes, ...r.removedNodes].every(n => n.id === "draftNote"))) return;   /* only this notice came or went: the editor itself was not rebuilt */
+        try { ldSettle() } catch (e) { console.warn("Draft check failed", e) } }) : null;
+    if (ldObs) ldObs.observe(document.getElementById("sessionEditor"), { childList: true });
+    document.addEventListener("click", ev => {
+      const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
+      if (t.closest("#saveSession") || t.closest("#deleteSession")) {
+        ldPending = { kind: t.closest("#saveSession") ? "save" : "delete", date: selectedDate, before: JSON.stringify(state.workouts[selectedDate] || null) };
+        setTimeout(() => { if (ldPending) { const p = ldPending; ldPending = null; const now = JSON.stringify(state.workouts[p.date] || null); if (p.kind === "save" ? now !== p.before : (p.before !== "null" && now === "null")) ldDrop(p.date) } }, 0);   /* Save refused by its checks, or Delete cancelled: nothing changed */
+      } else if (t.closest("#draftDiscard")) {
+        if (confirm("Discard the restored unsaved entries? This cannot be undone.")) { ldDrop(selectedDate); loadSession(selectedDate) }
+      }
+    }, true);
+    ["input", "change", "click"].forEach(n => document.addEventListener(n, ev => { const t = ev.target; if (t && t.closest && t.closest("#sessionEditor") && !t.closest("#draftNote")) ldSchedule() }, true));
+    window.addEventListener("pagehide", () => { if (ldTimer) ldFlush() });
+    window.addEventListener("beforeunload", () => { if (ldTimer) ldFlush() });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && ldTimer) ldFlush() });
     if (!window.__ATLAS_TEST__) atlasBoot();
   </script>
 </body>
