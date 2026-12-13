@@ -2728,6 +2728,8 @@ body:has(#authGate) #bootMsg{display:none}
 @media(prefers-reduced-motion:reduce){#bootMsg .late{animation:none;opacity:1}}
 .db-hint{font-size:12px;line-height:1.3;color:var(--muted);margin:2px 2px 4px}
 .db-hint[hidden]{display:none}
+.drop-note{margin:4px 2px 6px}
+.drop-note[hidden]{display:none}
 .draft-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px;border-left-color:var(--lv1,#e0b84a)}
 .draft-note.warn{border-left-color:var(--lv0,#e0584a);color:#f0d6d2}
 /* ===== Fix round: numbers were cut to one digit on phones =====
@@ -3282,7 +3284,7 @@ body:has(#authGate) #bootMsg{display:none}
           <h2>Methodology & limitations</h2>
           <div class="small muted">
             <p><b>Effective sets:</b> Direct contribution × 1.0, secondary × configurable coefficient, indirect ×
-              configurable coefficient. A drop-set marker does not add a full working set. Only checked actual exercises
+              configurable coefficient. A drop set (a set typed Drop set, or an old-style drop set) does not add a full working set; its extra work counts toward stimulus, fatigue and the volume part of the map score. Only checked actual exercises
               contribute to actual calculations.</p>
             <p><b>Effort:</b> Recorded RIR informs interpretation. Missing RIR is unknown, not assumed. ROM completeness
               and progression are displayed as context; they are not precise biological multipliers.</p>
@@ -3566,7 +3568,24 @@ body:has(#authGate) #bootMsg{display:none}
 
     /* ---------- set-by-set helpers ---------- */
     function blankSet() { return { w: "", r: "", rir: "", warm: false } }
-    function workingSets(e) { return (e && e.setsLog || []).filter(s => !s.warm && +s.r > 0) }
+    /* ---------- Drop-set fix: "Drop set" is a set Type ----------
+       A set row typed "Drop set" means: the weight was dropped right after the set above it and you kept going. It is NOT a new working set:
+       the set above and its drops count together as ONE working set (the app's existing rule for drop sets, see the drop-set model further down).
+       So a drop row stays out of workingSets(), exactly like a warm-up: it cannot add to the set count, effective sets, volume load, e1RM, PRs,
+       strength level or progression advice. Its extra work is counted once, by the drop-set model (extra fatigue and stimulus).
+       A drop row with no set above it (for example the first row) has nothing to drop from, so it is counted as a normal set.
+       Nothing is stored for this: it is worked out from the logged rows each time. Old saved drop sets (the fields dropFinal / drops on the
+       exercise) are not touched and keep working as before. */
+    function dropSplit(e) {
+      const work = [], drops = []; let start = null;
+      ((e && e.setsLog) || []).forEach(s => {
+        if (s.warm || !(+s.r > 0)) return;
+        if (s.setType === "drop" && start) drops.push({ w: s.w, r: s.r, set: s, start }); else { work.push(s); start = s }
+      });
+      return { work, drops };
+    }
+    function workingSets(e) { return dropSplit(e).work }
+    function dropRows(e) { return dropSplit(e).drops }
     function epley(w, r) { r = Math.min(Math.max(+r || 0, 1), 12); return r === 1 ? +w : +w * (1 + r / 30) }
     /* Recompute the flat summary fields (kept for older consumers) from the per-set log. */
     function deriveEntry(e) {
@@ -3682,8 +3701,8 @@ body:has(#authGate) #bootMsg{display:none}
        Old logs that do not have these keys load and re-save exactly as before. */
     /* Warm-up is not in SET_TYPES on purpose: it stays the existing "warm" flag, which is what keeps warm-ups out of
        working sets, volume and e1RM. The other set types are recorded for later phases; they change no calculation yet. */
-    const SET_TYPES = [["failure", "To failure"], ["restpause", "Rest-pause"], ["assisted", "Assisted"], ["partial", "Partial range"], ["backoff", "Back-off"]];
-    const SET_BADGE = { failure: "F", restpause: "RP", assisted: "A", partial: "P", backoff: "B" };
+    const SET_TYPES = [["failure", "To failure"], ["restpause", "Rest-pause"], ["drop", "Drop set"], ["assisted", "Assisted"], ["partial", "Partial range"], ["backoff", "Back-off"]];
+    const SET_BADGE = { failure: "F", restpause: "RP", drop: "D", assisted: "A", partial: "P", backoff: "B" };
     const SIDES = [["both", "Both"], ["left", "Left"], ["right", "Right"]];
     /* Which logged values are measured, which are your own subjective estimates, and which are simply typed in */
     const FIELD_KIND = { w: "measured", r: "measured", rir: "estimate", rpe: "estimate", rom: "estimate", technique: "estimate", pain: "estimate", restSec: "entered", tempo: "entered" };
@@ -3710,6 +3729,62 @@ body:has(#authGate) #bootMsg{display:none}
       const sw = +start.w || 0, sr = +start.r, startVol = sw * sr, dropVol = drops.reduce((a, d) => a + (+d.w || 0) * (+d.r), 0);
       const extra = drops.reduce((a, d) => a + f * Math.min(1, +d.r / sr), 0);
       return { ok: true, startW: sw, startR: sr, drops, startVol, dropVol, totalVol: startVol + dropVol, extraSetEq: Math.round(extra * 100) / 100, countsAs: 1, factor: f };
+    }
+
+    /* Drop-set fix: the extra work of drops typed as "Drop set" rows. Same formula as the old-style block above: each drop adds
+       factor x min(1, drop reps / starting reps) set-equivalents, where the starting set is the set above the drop. */
+    function dropRowStats(e) {
+      const f = dropFactor(), drops = dropRows(e);
+      const extra = drops.reduce((a, d) => a + f * Math.min(1, +d.r / +d.start.r), 0);
+      return { drops, extraSetEq: Math.round(extra * 100) / 100 };
+    }
+    /* kg of one drop row. Assisted machines: the weight typed is help, so the load that moved is bodyweight minus help (more help = less load). */
+    function dropLoadKg(e, d, date) {
+      if (isAssistLift(e.name)) return (d.w === "" || d.w === null || d.w === undefined || !Number.isFinite(+d.w)) ? 0 : Math.max(0, bodyweightOn(date || today()) - Math.max(0, +d.w)) * (+d.r);
+      return (+d.w || 0) * (+d.r || 0);
+    }
+    function dropKgOf(e, date) { return Math.round(dropRows(e).reduce((a, d) => a + dropLoadKg(e, d, date), 0)) }
+    /* shown next to the volume of a session / card: drop work is shown, never added to the volume load */
+    function dropSummaryText(e, date) {
+      const n = dropRows(e).length; if (!n) return "";
+      const kg = dropKgOf(e, date);
+      return ` · ${n} drop${n === 1 ? "" : "s"}${kg > 0 ? ` (+${kg.toLocaleString()} kg${isAssistLift(e.name) ? " moved" : ""}, not in the volume above)` : ""}`;
+    }
+    function dropSessionText(entries, date) {
+      const kg = entries.reduce((a, e) => a + dropKgOf(e, date), 0);
+      return kg > 0 ? ` <span class="muted small">(+${kg.toLocaleString()} kg in drop sets, not included)</span>` : "";
+    }
+    /* The old-style drop set (saved by earlier versions: exercise fields dropFinal + drops) keeps its own block and tick box, but only on exercises that already have it. */
+    function dropBlockHtml(e) {
+      if (!e.dropFinal) return "";
+      return `<div class="drop-block">
+    <div class="drop-head">Drop set · starts from your last working set: <b class="drop-start">—</b></div>
+    <div class="drop-rows">${(Array.isArray(e.drops) ? e.drops : []).map((d, i) => dropRowHtml(d, i)).join("")}</div>
+    <div class="drop-foot"><button type="button" data-add-drop>＋ Drop</button><span class="drop-sum"></span></div>
+    <div class="legend-note">A drop set counts as one set. The extra fatigue is a simple built-in estimate (adjust it in Settings → Drop-set factor), not a measurement.</div>
+  </div>`;
+    }
+    function dropToggleHtml(e) {
+      if (!e.dropFinal) return "";
+      return `<div class="field" style="grid-column:1/-1"><label class="inline-check drop-toggle"><input type="checkbox" data-k="dropFinal" checked> Old-style drop set (saved by an earlier version; untick to remove it). New drop sets: set a row's Type to "Drop set".</label></div>`;
+    }
+    /* the small note under the sets: what "Drop set" means, and a warning for a drop row that has nothing above it */
+    function updateDropNote(card) {
+      const note = card.querySelector(".drop-note"); if (!note) return;
+      let start = false, used = 0; const lonely = [];
+      card.querySelectorAll(".set-row").forEach(r => {
+        if (r.dataset.warm === "1") return;
+        const reps = parseFloat(String(r.querySelector('[data-s="r"]').value).replace(",", ".")), sel = r.querySelector('[data-x="setType"]');
+        if (!(reps > 0)) return;
+        if (sel && sel.value === "drop" && start) { used++; return }
+        if (sel && sel.value === "drop") lonely.push(r.querySelector(".set-no").textContent);
+        start = true;
+      });
+      const assist = isAssistLift(card.querySelector('[data-k="name"]').value.trim());
+      const t = [];
+      if (used) t.push(`Rows typed Drop set belong to the set above them: together they count as 1 set. Their kg × reps is shown next to the volume, not added to it.${assist ? " On an assisted machine a drop means MORE assistance (a bigger number)." : ""}`);
+      if (lonely.length) t.push(`Set ${lonely.join(", ")} is typed Drop set but has no set above it to drop from, so it counts as a normal set.`);
+      note.textContent = t.join(" "); note.hidden = !t.length;
     }
 
     /* ---------- Phase 3: muscle stimulus model (version 1.0) ----------
@@ -3817,14 +3892,14 @@ body:has(#authGate) #bootMsg{display:none}
       const rows = hasLog ? ws.length : Math.max(0, +e.sets || 0), n = hasLog ? countedSets(ws) : rows, k = rows > 0 ? n / rows : 0;
       const per = ws.map(st => { const ef = setEffort(st), rm = setRomCredit(st, e); return { ef, rm, c: ef.rir === null ? 1 : effortCredit(ef.rir), f: ef.rir === null ? 1 : effortFatigue(ef.rir) } });
       const sumC = hasLog ? per.reduce((a, x) => a + x.c, 0) : rows, sumCR = hasLog ? per.reduce((a, x) => a + x.c * x.rm.f, 0) : rows, sumF = hasLog ? per.reduce((a, x) => a + x.f, 0) : rows;
-      const meta = stimMeta(e.name, e), d = dropSetStats(e), dx = d && d.ok ? d.extraSetEq : 0;
+      const meta = stimMeta(e.name, e), d = dropSetStats(e), dn = dropRowStats(e), dx = (d && d.ok ? d.extraSetEq : 0) + dn.extraSetEq;
       const effort1 = k * (sumC - rows), rom1 = k * (sumCR - sumC), drop1 = dx * stimConst("stimDropShare"), fat1 = (k * sumF + dx) * meta.sys;
       const partialSets = per.filter(x => x.rm.partial).length, romText = !hasLog ? "range of motion unknown (plan only)" : e.rom === "no" ? "partial range (marked No)" : partialSets ? (e.rom === "yes" ? "full range, but " : "") + partialSets + " set(s) typed Partial range" : e.rom === "yes" ? "full range" : "range of motion not recorded";
       const seen = new Set(), parts = [];
       [["p", map.p], ["s", map.s], ["i", map.i]].forEach(([role, ids]) => (ids || []).forEach(id => {
         if (seen.has(id)) return; seen.add(id);
         const coef = roleCoef(role, s), credit = n * coef;
-        const line = { date: e.date, name: e.name, role, coef, rows, sets: n, credit, effortAdj: coef * effort1, romAdj: coef * rom1, dropStim: coef * drop1, fat: coef * fat1, sys: meta.sys, len: meta.len, uni: meta.uni, pattern: (EXERCISE_META[e.name] || {}).pattern || "Not classified", effortKnown: per.filter(x => x.ef.rir !== null).length, romKnown: per.filter(x => x.rm.known).length, rirs: per.map(x => x.ef.rir), conflicts: per.filter(x => x.ef.conflict).length, rom: romText, drop: dx > 0 ? { drops: d.drops.length, extra: dx } : null, planned: !!e.planned };
+        const line = { date: e.date, name: e.name, role, coef, rows, sets: n, credit, effortAdj: coef * effort1, romAdj: coef * rom1, dropStim: coef * drop1, fat: coef * fat1, sys: meta.sys, len: meta.len, uni: meta.uni, pattern: (EXERCISE_META[e.name] || {}).pattern || "Not classified", effortKnown: per.filter(x => x.ef.rir !== null).length, romKnown: per.filter(x => x.rm.known).length, rirs: per.map(x => x.ef.rir), conflicts: per.filter(x => x.ef.conflict).length, rom: romText, drop: dx > 0 ? { drops: (d && d.ok ? d.drops.length : 0) + dn.drops.length, extra: dx } : null, planned: !!e.planned };
         line.stim = credit + line.effortAdj + line.romAdj + line.dropStim;
         parts.push({ id, k: STIM_ROLES[role][0], role, credit, line });
       }));
@@ -4342,7 +4417,10 @@ body:has(#authGate) #bootMsg{display:none}
       const W = s.weights, weightSum = Object.values(W).reduce((a, b) => a + Math.max(0, +b || 0), 0) || 1;
       Object.values(records).forEach(r => {
         const total = r.direct + r.secondary + r.indirect;
-        const comps = { volume: volumeScore(total, s), frequency: Math.min(1, r.days.size / 2) };
+        /* Drop-set fix: the drop-set extra stimulus (worked out per muscle by stimulusEntry, at the Drop-set stimulus share) counts toward the volume part of the map score.
+           Effective sets (total) are unchanged. The extra can raise the volume part up to full, but never into the excess-volume penalty and never lowers it. */
+        const dropAdd = r.lines.reduce((a, l) => a + (l.dropStim || 0), 0), hiV = +s.high || 18;
+        const comps = { volume: volumeScore(total > hiV ? total : Math.min(total + dropAdd, hiV), s), frequency: Math.min(1, r.days.size / 2) };
         if (!planned) {
           comps.effort = r.rirs.length ? effortScore(r.rirs.reduce((a, b) => a + b, 0) / r.rirs.length) : null;
           comps.rom = r.romKnown ? r.romYes / r.romKnown : null;
@@ -4608,7 +4686,7 @@ body:has(#authGate) #bootMsg{display:none}
         step("Effective sets", f1(r.total), "The three lines above added up. The existing scores and verdicts use this number.", "total"),
         step("Effort adjustment", sg(st.effortAdj), `Sets more than ${stimConst("stimFullRir")} reps from failure count less. Only sets with RIR or RPE are adjusted.`),
         step("Range-of-motion adjustment", sg(st.romAdj), `Partial range counts at ${stimConst("stimPartialRom")}. Not recorded counts as full.`),
-        step("Drop-set extra", sg(st.dropStim), `Extra work from drop sets, at a ${stimConst("stimDropShare")} stimulus share. The drop set itself still counts as one set.`),
+        step("Drop-set extra", sg(st.dropStim), `Extra work from drop sets, at a ${stimConst("stimDropShare")} stimulus share. The drop set itself still counts as one set. This extra also counts toward the volume part of the muscle-map score.`),
         step("Per-session limit", sg(-st.capLoss), `Stimulus above ${stimConst("stimSessionCap")} in one session counts at ${stimConst("stimSessionExtra")}.`),
         step("Stimulus (est.)", f1(st.stim), "Effective sets plus the four adjustments.", "total"),
         step("Fatigue cost (est.)", f1(st.fatigue), "A set at RIR 2 on a supported exercise costs 1. Heavier lifts and sets nearer failure cost more; drop-set extras count fully."),
@@ -4742,7 +4820,12 @@ body:has(#authGate) #bootMsg{display:none}
       for (const d of ds) { const e = (state.workouts[d] || []).find(x => x.completed && x.name === name && workingSets(x).length); if (e) return { ...e, date: d } }
       return null;
     }
-    function fmtSets(e) { return (e.setsLog || []).filter(s => !s.warm && +s.r > 0).map(s => `${isAssistLift(e.name) ? (s.w === "" || s.w == null ? "assist ?" : s.w + " assist") : (s.w !== "" && +s.w > 0 ? s.w : "BW")}×${s.r}${s.rir !== "" && s.rir != null ? " @" + s.rir : ""}`).join(" · ") }
+    /* sets are joined with " · "; a drop (a row typed Drop set) is joined to the set above it with " → ", e.g. "40×10 → 30×8 → 20×6" */
+    function fmtSets(e) {
+      const dr = new Set(dropRows(e).map(x => x.set)); let out = "";
+      (e.setsLog || []).filter(s => !s.warm && +s.r > 0).forEach(s => { out += (out ? (dr.has(s) ? " → " : " · ") : "") + `${isAssistLift(e.name) ? (s.w === "" || s.w == null ? "assist ?" : s.w + " assist") : (s.w !== "" && +s.w > 0 ? s.w : "BW")}×${s.r}${s.rir !== "" && s.rir != null ? " @" + s.rir : ""}` });
+      return out;
+    }
     function newEntry(name, tSets, tReps) {
       const n = Math.max(1, Math.min(8, +tSets || 3));
       return { id: uid(), name, targetSets: tSets, targetReps: tReps, completed: false, setsLog: Array.from({ length: n }, blankSet), technique: "", rom: "", restSec: "", type: DB[name] ? "compound" : "isolation", notes: "" };
@@ -4777,14 +4860,10 @@ body:has(#authGate) #bootMsg{display:none}
   <div class="db-hint" ${isDumbbellLift(e.name) ? "" : "hidden"}>Weight: kg per dumbbell (one, not the pair)</div>
   <div class="set-head"><span>Set</span><span>kg</span><span>Reps</span><span title="Your own estimate">RIR~</span><span></span></div>
   <div class="sets">${sets.map((s, i) => setRowHtml(s, i, prev && prev.setsLog && prev.setsLog.filter(x => !x.warm)[i])).join("")}</div>
+  <div class="legend-note drop-note" hidden></div>
   <div class="ex-foot"><span class="ex-btns"><button type="button" data-add-set>＋ Set</button><button type="button" data-x-toggle aria-pressed="${showX}" title="Optional per-set details: type, RPE, pain, side">Set details</button></span><span class="ex-sum"></span></div>
   <div class="legend-note x-legend">${fieldKindNote()}</div>
-  <div class="drop-block" ${e.dropFinal ? "" : "hidden"}>
-    <div class="drop-head">Drop set · starts from your last working set: <b class="drop-start">—</b></div>
-    <div class="drop-rows">${(Array.isArray(e.drops) ? e.drops : []).map((d, i) => dropRowHtml(d, i)).join("")}</div>
-    <div class="drop-foot"><button type="button" data-add-drop>＋ Drop</button><span class="drop-sum"></span></div>
-    <div class="legend-note">A drop set counts as one set. The extra fatigue is a simple built-in estimate (adjust it in Settings → Drop-set factor), not a measurement.</div>
-  </div>
+  ${dropBlockHtml(e)}
   <div class="ex-more" hidden>
     <div class="formgrid">
       <div class="field"><label>Technique~</label><select data-k="technique">${[["", "Not recorded"], ["consistent", "Consistent"], ["changed", "Changed"], ["unknown", "Unknown"]].map(([v, l]) => `<option value="${v}" ${(e.technique || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -4792,7 +4871,7 @@ body:has(#authGate) #bootMsg{display:none}
       <div class="field"><label>Rest between sets (s)</label><input type="text" inputmode="numeric" data-k="restSec" value="${esc(e.restSec ?? "")}" placeholder="optional"></div>
       <div class="field"><label>Tempo (e.g. 3-1-1-0)</label><input type="text" data-k="tempo" value="${esc(e.tempo ?? "")}" placeholder="optional"></div>
       <div class="field"><label>Type</label><select data-k="type"><option ${e.type === "compound" ? "selected" : ""}>compound</option><option ${e.type !== "compound" ? "selected" : ""}>isolation</option></select></div>
-      <div class="field" style="grid-column:1/-1"><label class="inline-check drop-toggle"><input type="checkbox" data-k="dropFinal" ${e.dropFinal ? "checked" : ""}> Convert final set into a drop set (optional, off by default)</label></div>
+      ${dropToggleHtml(e)}
       <div class="field" style="grid-column:1/-1"><label>Notes</label><input data-k="notes" value="${esc(e.notes || "")}"></div>
       <div class="legend-note" style="grid-column:1/-1">${fieldKindNote()}</div>
     </div>
@@ -4832,14 +4911,14 @@ body:has(#authGate) #bootMsg{display:none}
     function readActualRows() { return [...document.querySelectorAll("#actualRows .ex-card")].map(readCard) }
     function updateCardSummary(card) {
       const e = readCard(card), out = card.querySelector(".ex-sum");
-      updateDropBlock(card, e);
+      updateDropBlock(card, e); updateDropNote(card);
       if (!e.sets) { out.textContent = ""; return }
       const lv = levelFor(e.name, liftValue(e.name, e, bodyweightOn(selectedDate))), pe = perfE1rm(e.name, e, selectedDate);
-      out.innerHTML = `${assistHead(e, selectedDate) || `Top <b>${e.weight ? e.weight + " kg" : "BW"} × ${e.reps}</b> · ${e.sets} sets${e.volume ? ` · vol ${e.volume.toLocaleString()} kg` : ""}`}${pe ? ` · e1RM ${pe}` : ""}${lv ? ` · <span class="lvl-inline" style="--c:var(--lv${lv.level})">${LEVELS[lv.level].short}</span>` : ""}`;
+      out.innerHTML = `${assistHead(e, selectedDate) || `Top <b>${e.weight ? e.weight + " kg" : "BW"} × ${e.reps}</b> · ${e.sets} sets${e.volume ? ` · vol ${e.volume.toLocaleString()} kg` : ""}`}${dropSummaryText(e, selectedDate)}${pe ? ` · e1RM ${pe}` : ""}${lv ? ` · <span class="lvl-inline" style="--c:var(--lv${lv.level})">${LEVELS[lv.level].short}</span>` : ""}`;
     }
     function updateSessionSummary() {
       const es = readActualRows(), done = es.filter(e => e.completed);
-      $("sessionSum").innerHTML = `<span><b>${done.length}</b>/${es.length} exercises</span><span><b>${done.reduce((a, e) => a + (+e.sets || 0), 0)}</b> working sets</span><span><b>${done.reduce((a, e) => a + entryVolume(e, selectedDate), 0).toLocaleString()}</b> kg volume${done.some(e => isAssistLift(e.name)) ? ' <span class="muted small">(assisted lifts: bodyweight − assistance)</span>' : ""}</span>`;
+      $("sessionSum").innerHTML = `<span><b>${done.length}</b>/${es.length} exercises</span><span><b>${done.reduce((a, e) => a + (+e.sets || 0), 0)}</b> working sets</span><span><b>${done.reduce((a, e) => a + entryVolume(e, selectedDate), 0).toLocaleString()}</b> kg volume${done.some(e => isAssistLift(e.name)) ? ' <span class="muted small">(assisted lifts: bodyweight − assistance)</span>' : ""}${dropSessionText(done, selectedDate)}</span>`;
     }
     /* Fix round: a dumbbell exercise is one whose name says dumbbell, or whose equipment starts with dumbbell(s). The weight typed there is ONE dumbbell (the whole app already reads it that way). Only used to show a hint. */
     function isDumbbellLift(name) { if (!name) return false; return /dumbbell/i.test(name) || /^dumbbells?\b/i.test(String(exerciseMeta(name).equipment || "")) }
@@ -4888,7 +4967,7 @@ body:has(#authGate) #bootMsg{display:none}
       if (!st.ok) { head.textContent = "—"; out.textContent = st.why; return }
       head.textContent = `${st.startW ? st.startW + " kg" : "BW"} × ${st.startR}`;
       out.innerHTML = st.drops.length
-        ? `Counts as <b>1 set</b> · volume <b>${Math.round(st.totalVol).toLocaleString()} kg</b> with drops (+${Math.round(st.dropVol).toLocaleString()}) · extra fatigue ≈ <b>${st.extraSetEq}</b> ${st.extraSetEq === 1 ? "set-equivalent" : "set-equivalents"} (estimate, factor ${st.factor})`
+        ? `Counts as <b>1 set</b>${isAssistLift(e.name) ? "" : ` · volume <b>${Math.round(st.totalVol).toLocaleString()} kg</b> with drops (+${Math.round(st.dropVol).toLocaleString()})`} · extra fatigue ≈ <b>${st.extraSetEq}</b> ${st.extraSetEq === 1 ? "set-equivalent" : "set-equivalents"} (estimate, factor ${st.factor})`
         : "Add at least one drop (kg and reps).";
     }
     function bindSessionEditor() {
@@ -4908,7 +4987,7 @@ body:has(#authGate) #bootMsg{display:none}
           }
           inp.value = String(Math.max(0, Math.round((cur + step) * 100) / 100)); inp.dispatchEvent(new Event("input", { bubbles: true }));
         } else if (t.hasAttribute("data-add-set")) {
-          const sets = card.querySelector(".sets"), last = [...sets.querySelectorAll(".set-row")].filter(r => r.dataset.warm !== "1").pop(), v = last ? { w: last.querySelector('[data-s="w"]').value, r: last.querySelector('[data-s="r"]').value, rir: "", warm: false } : blankSet();
+          const sets = card.querySelector(".sets"), last = [...sets.querySelectorAll(".set-row")].filter(r => r.dataset.warm !== "1").pop(), v = last ? { w: last.querySelector('[data-s="w"]').value, r: last.querySelector('[data-s="r"]').value, rir: "", warm: false, setType: last.querySelector('[data-x="setType"]').value === "drop" ? "drop" : undefined } : blankSet();
           sets.insertAdjacentHTML("beforeend", setRowHtml(v, sets.children.length)); renumberSets(card); updateCardSummary(card); updateSessionSummary();
         } else if (t.hasAttribute("data-del-set")) { t.closest(".set-row").remove(); renumberSets(card); updateCardSummary(card); updateSessionSummary() }
         else if (t.hasAttribute("data-warm-toggle")) { const r = t.closest(".set-row"); r.dataset.warm = r.dataset.warm === "1" ? "0" : "1"; r.classList.toggle("warm", r.dataset.warm === "1"); syncSetRow(r); renumberSets(card); updateCardSummary(card); updateSessionSummary() }
@@ -4919,7 +4998,7 @@ body:has(#authGate) #bootMsg{display:none}
         else if (t.hasAttribute("data-remove-ex")) { card.remove(); updateSessionSummary() }
         else if (t.hasAttribute("data-use-last")) {
           const prev = card._prev || lastEntryBefore(card.querySelector('[data-k="name"]').value.trim(), selectedDate); if (!prev) return;
-          const ws = prev.setsLog.filter(s => !s.warm), sets = card.querySelector(".sets"); sets.innerHTML = ws.map((s, i) => setRowHtml({ w: s.w, r: s.r, rir: "", warm: false }, i)).join("");
+          const ws = prev.setsLog.filter(s => !s.warm), sets = card.querySelector(".sets"); sets.innerHTML = ws.map((s, i) => setRowHtml({ w: s.w, r: s.r, rir: "", warm: false, setType: s.setType === "drop" ? "drop" : undefined }, i)).join("");
           updateCardSummary(card); updateSessionSummary();
         } else if (t.hasAttribute("data-map-ex")) { openExerciseModal(card.querySelector('[data-k="name"]').value.trim()) }
       });
@@ -5040,6 +5119,7 @@ body:has(#authGate) #bootMsg{display:none}
       const weeks = {}; Object.entries(state.workouts).forEach(([d, a]) => { const w = weekStart(d); weeks[w] = weeks[w] || { sets: 0, vol: 0 }; a.filter(e => e.completed).forEach(e => { weeks[w].sets += (+e.sets || 0); weeks[w].vol += entryVolume(e, d) }) });
       $("weeklyHistory").innerHTML = Object.entries(weeks).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([w, o]) => `<div class="between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>${w}</span><span><b>${o.sets}</b> sets${o.vol ? ` · ${o.vol.toLocaleString()} kg` : ""}</span></div>`).join("") || "<span class='muted small'>No history yet.</span>";
       if (Object.values(state.workouts).flat().some(e => e.completed && isAssistLift(e.name))) $("weeklyHistory").insertAdjacentHTML("beforeend", "<div class='muted small' style='margin-top:6px'>Assisted lifts count as bodyweight − assistance (the bodyweight used is shown on each assisted lift).</div>");
+      if (Object.values(state.workouts).flat().some(e => e.completed && dropRows(e).length)) $("weeklyHistory").insertAdjacentHTML("beforeend", "<div class='muted small' style='margin-top:6px'>Drop sets (rows typed Drop set) count as one set together with the set above them; their kg × reps is not added to these totals.</div>");
       const runs = Object.entries(state.runs).sort((a, b) => a[0].localeCompare(b[0])).flatMap(([d, a]) => a.filter(x => x.completed).map(x => ({ date: d, duration: +x.duration || 0, distance: +x.distance || 0 })));
       drawChart($("runChart"), { title: "Conditioning duration (min)", series: [{ name: "min", kind: "bars", pts: runs.filter(r => r.duration > 0).map(r => ({ x: r.date, y: r.duration })), color: CH.line2, fill: "rgba(181,123,255,.6)" }] });
       $("runHistory").textContent = `${runs.length} sessions · ${runs.reduce((a, x) => a + x.duration, 0)} minutes · ${runs.some(x => x.distance) ? runs.reduce((a, x) => a + x.distance, 0).toFixed(1) + " km recorded" : "distance not consistently recorded"}`;
