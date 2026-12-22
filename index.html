@@ -2754,6 +2754,92 @@ body:has(#authGate) #bootMsg{display:none}
   .exercise-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px 36px;gap:6px}
   .exercise-row>:first-child{grid-column:1/-1}
 }
+/* ===== Phase 2 display upgrade: Muscle Development cards and charts (layout and colour only) ===== */
+.mg-glance{margin-top:18px}
+.mg-glance>h3{margin:0 0 2px;font-size:17px}
+.mg-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 14px}
+.mg-tile{background:#0b0b0e;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.mg-tile .k,.mg-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mg-tile .v{font-size:26px;font-weight:750;letter-spacing:-.04em;margin-top:3px;line-height:1.1;overflow-wrap:anywhere}
+.mg-tile .v small{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0}
+.mg-tile .s{font-size:12px;color:#b9b9c4;margin-top:3px;overflow-wrap:anywhere}
+.mg-tile .mg-fhead{margin-top:6px;font-size:15px;line-height:1.25}
+.mg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start}
+.mg-card{background:#0b0b0e;border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.mg-card h4{margin:0 0 2px;font-size:14px}
+.mg-card .cap{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.4}
+.mg-card .coach-empty{margin:6px 0}
+button.mg-row{display:grid;grid-template-columns:minmax(78px,34%) minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;margin:0;padding:5px 4px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:32px}
+button.mg-row:hover,button.mg-row:focus-visible{background:#15151b;border:0}
+.mg-nm{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.mg-track{display:block;height:10px;background:#1a1a20;border-radius:99px;overflow:hidden}
+.mg-fill{display:block;height:100%;border-radius:99px}
+.mg-val{font-size:12px;white-space:nowrap;text-align:right}
+.mg-val b{font-size:13px}
+details.mg-more{margin-top:6px}
+details.mg-more>summary{cursor:pointer;font-size:12px;color:var(--accent);padding:6px 0}
+#muscleDetails>details.mg-more{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+#muscleDetails>details.mg-more>summary{font-size:13px}
+.mg-cols{display:flex;align-items:stretch;gap:6px;height:150px}
+.mg-col{flex:1 1 0;min-width:0;display:grid;grid-template-rows:14px 1fr 26px;justify-items:center;align-items:end}
+.mg-col .n{font-size:11px;font-weight:650}
+.mg-col .bar{display:block;width:70%;max-width:26px;background:#4a4a58;border-radius:5px 5px 2px 2px;align-self:end}
+.mg-col.cur .bar{background:var(--accent)}
+.mg-col .d{font-size:10px;line-height:1.25;color:var(--muted);text-align:center}
+.mg-col.cur .d{color:#fff}
+.mg-split{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden;margin:8px 0 6px}
+.mg-split.big{height:20px}
+.mg-seg{display:block;height:100%;min-width:4px}
+.mg-seg.d,.mg-sw.d{background:#fff}
+.mg-seg.s,.mg-sw.s{background:#8d8d99}
+.mg-seg.i,.mg-sw.i{background:#3d3d48}
+.mg-seg.none,.mg-sw.none{background:transparent;box-shadow:inset 0 0 0 1px #4a4a58}
+.mg-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#c4c4cf}
+.mg-legend span{display:inline-flex;align-items:center;gap:6px}
+.mg-sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+.mg-sw.now,.mg-b.now{background:var(--accent)}
+.mg-sw.was,.mg-b.was{background:#4a4a58}
+.mg-hero{display:grid;gap:10px;margin:12px 0 4px}
+.mg-block{background:#0b0b0e;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.mg-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:6px}
+.mg-big{font-size:36px;font-weight:750;letter-spacing:-.05em;line-height:1}
+.mg-big small{font-size:14px;font-weight:500;color:var(--muted);letter-spacing:0}
+.mg-big.mg-none{color:#555}
+.mg-say{font-size:15px;font-weight:650}
+.mg-zones{display:flex;gap:2px;height:12px;border-radius:99px;margin:12px 0 4px;position:relative}
+.mg-zone{display:block;height:100%;opacity:.28}
+.mg-zone:first-child{border-radius:99px 0 0 99px}
+.mg-zone:nth-child(4){border-radius:0 99px 99px 0}
+.mg-zone.on{opacity:1}
+.mg-pin{position:absolute;top:-4px;width:4px;height:20px;background:#fff;border-radius:2px;transform:translateX(-50%);box-shadow:0 0 0 2px #000}
+.mg-scale{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.mg-scale span:nth-child(2){text-align:center}
+.mg-cmp{display:grid;grid-template-columns:minmax(80px,30%) minmax(0,1fr) auto;gap:8px 10px;align-items:center;margin:8px 0 10px}
+.mg-cmp-name{font-size:13px}
+.mg-pair{display:grid;gap:3px}
+.mg-b{display:block;height:7px;border-radius:99px}
+.mg-cmp-val{font-size:12px;white-space:nowrap;text-align:right}
+.mg-chg{font-size:11px;color:#d7d7e0;background:#1b1b22;border-radius:99px;padding:1px 7px;white-space:nowrap}
+.mg-fat{--t:#8d8d99}
+.mg-fat.t-ok{--t:#46d19a}.mg-fat.t-watch{--t:#ffc933}.mg-fat.t-warn{--t:#ff9b3a}.mg-fat.t-bad{--t:#ff4d5e}
+.mg-fat{border-color:color-mix(in srgb,var(--t) 45%,var(--line));background:color-mix(in srgb,var(--t) 7%,#0b0b0e)}
+.mg-fhead{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;margin-top:6px}
+.mg-fhead .mg-dot,.mg-dot{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;background:var(--t);box-shadow:0 0 10px var(--t)}
+.mg-flist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mg-flist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:13px}
+.mg-flist li>span:first-child{color:#c4c4cf;min-width:140px}
+.mode-note details.mg-note-more{display:inline}
+.mode-note details.mg-note-more>summary{display:inline;cursor:pointer;color:var(--accent)}
+.mode-note details.mg-note-more[open]{display:block;margin-top:6px}
+.mg-scale-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mg-scale-chips span{border:1px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:99px;padding:3px 11px;font-size:12px;font-weight:650}
+details.notice.mg-about>summary{cursor:pointer;font-weight:650}
+@media(max-width:480px){
+  .mg-tile .v{font-size:22px}
+  .mg-big{font-size:32px}
+  .mg-flist li>span:first-child{min-width:0;flex:1 0 100%}
+  button.mg-row{grid-template-columns:minmax(70px,32%) minmax(0,1fr) auto;gap:8px}
+}
 </style>
 </head>
 
@@ -2789,8 +2875,7 @@ body:has(#authGate) #bootMsg{display:none}
       <div class="map-head">
         <div>
           <h2>Muscle development</h2>
-          <div class="sub">Three separate views, never merged into one score: stimulus, strength and growth. Estimates,
-            not measurements.</div>
+          <div class="sub">Training, strength and growth: three separate views. All are estimates.</div>
         </div>
         <div class="week-nav"><button id="mapPrevWeek" aria-label="Previous week">‹</button><span
             id="mapWeekLabel"></span><button id="mapNextWeek" aria-label="Next week">›</button><button id="mapThisWeek"
@@ -2821,9 +2906,10 @@ body:has(#authGate) #bootMsg{display:none}
           </div>
         </div>
       </div>
-      <div class="notice">Levels compare your estimated 1RM with your bodyweight using rough strength standards, so they
+      <div class="mg-glance" id="mapGlance"></div>
+      <details class="notice mg-about"><summary>About these estimates</summary>Levels compare your estimated 1RM with your bodyweight using rough strength standards, so they
         are a guide, not a verdict. The 32 regions are visual subdivisions; exercise logs cannot establish activation,
-        regional growth or the development of individual muscle heads.</div>
+        regional growth or the development of individual muscle heads.</details>
     </section>
 
 
@@ -4642,7 +4728,7 @@ body:has(#authGate) #bootMsg{display:none}
         `<label class="chk"><input type="checkbox" id="mapRunToggle" ${mapRunning ? "checked" : ""}> Show running involvement (dashed outline)</label>`;
       document.querySelectorAll("[data-mapplan]").forEach(b => b.onclick = () => { mapMode = b.dataset.mapplan; lsSet("atlasMapMode", mapMode); renderMap() });
       $("mapRunToggle").onchange = e => { mapRunning = e.target.checked; renderMap() };
-      $("mapModeNote").textContent = MAP_MODE_NOTES[mapMode];
+      $("mapModeNote").innerHTML = mgNoteHtml(mapMode);
       const lvOf = {}, hyperRep = mapMode === "hyper" ? measureReport(weekDates(mapDate)[6]) : null;
       MUSCLES.forEach(m => {
         const id = m[0]; let idx = null, label = "";
@@ -4664,6 +4750,7 @@ body:has(#authGate) #bootMsg{display:none}
       document.querySelectorAll("[data-mid]").forEach(b => b.onclick = () => selectMuscle(b.dataset.mid));
       $("mapCaption").innerHTML = `<b>${esc(M(selectedMuscle)[1])}</b><span>${esc(lvOf[selectedMuscle].label)}</span>`;
       renderMuscleDetail(stim, lev);
+      mgRenderGlance(stim, lev);
     }
     function selectMuscle(id) { selectedMuscle = id; renderMap() }
     function levelBadge(idx) { return idx == null ? `<span class="lvl-badge none">No data</span>` : `<span class="lvl-badge" style="--c:var(--lv${idx})">${LEVELS[idx].name}</span>` }
@@ -4774,7 +4861,10 @@ body:has(#authGate) #bootMsg{display:none}
       const fmt = (v, mode) => mode === "reps" ? `${+(+v).toFixed(1)} reps` : `${(+v).toFixed(2)}×` + ((mode === "e1rm" || mode === "load") ? ` <span class="sub">${Math.round(v * bw)} kg</span>` : "");
       const names = [...new Set([...Object.keys(STANDARDS), ...Object.keys(ownStandardMap()).filter(n => ownStandard(n))])].sort();
       const rows = names.map(n => { const st = standardOf(n), mode = st[3] || "e1rm"; return `<tr><td>${esc(n)}${ownStandard(n) ? ' <span class="est-tag">your own</span>' : ""}</td><td class="small muted">${esc(how[mode] || how.e1rm)}</td><td class="num">${fmt(st[0], mode)}</td><td class="num">${fmt(st[1], mode)}</td><td class="num">${fmt(st[2], mode)}</td></tr>` }).join("");
-      box.innerHTML = `<h3>How strength level is decided</h3>
+      box.innerHTML = `<h3>How strength level works</h3>
+  <div class="mg-scale-chips">${LEVELS.map((l, i) => `<span style="--c:var(--lv${i})">${esc(l.name)}</span>`).join("")}</div>
+  <p class="small">Each lift is compared with your bodyweight. A muscle takes the level of its best main lift. No logged lift means no colour, never Beginner.</p>
+  <details class="mg-more"><summary>Full rules</summary>
   <ol class="p4-rules">
     <li>Every exercise has its own standard: three thresholds that split the scale into <b style="color:var(--lv0)">Beginner</b> (red), <b style="color:var(--lv1)">Stage 1</b> (yellow), <b style="color:var(--lv2)">Stage 2</b> (blue) and <b style="color:var(--lv3)">Expert</b> (purple).</li>
     <li>Your result for a lift is your best working set in the last ${esc(weeks)} weeks. Warm-ups and exercises not marked completed are ignored. Loaded lifts use estimated 1RM (Epley: weight × (1 + reps ÷ 30)) divided by your bodyweight on that day; bodyweight moves are measured as shown in the table.</li>
@@ -4782,7 +4872,7 @@ body:has(#authGate) #bootMsg{display:none}
     <li>No logged lift means no colour. It is never shown as Beginner.</li>
     <li>The standards are rough guides, and a compound lift is only a proxy for a muscle.</li>
   </ol>
-  <p class="small muted">Now in use: bodyweight ${bw.toFixed(1)} kg · window ${esc(weeks)} weeks · scale Stage 1 ${k[0]}% · Stage 2 ${k[1]}% · Expert ${k[2]}%. Change them in Settings under "Strength level rules" (and "Strength-level window").</p>
+  <p class="small muted">Now in use: bodyweight ${bw.toFixed(1)} kg · window ${esc(weeks)} weeks · scale Stage 1 ${k[0]}% · Stage 2 ${k[1]}% · Expert ${k[2]}%. Change them in Settings under "Strength level rules" (and "Strength-level window").</p></details>
   <details class="p4-box"${rulesOpen ? " open" : ""}><summary>Show the standard of every exercise</summary><div class="tablewrap"><table class="lift-table p4-tbl"><thead><tr><th>Exercise</th><th>Measured as</th><th class="num">Stage 1 from</th><th class="num">Stage 2 from</th><th class="num">Expert from</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
       const dt = box.querySelector("details.p4-box"); if (dt) dt.addEventListener("toggle", () => { rulesOpen = dt.open });
     }
@@ -4799,9 +4889,10 @@ body:has(#authGate) #bootMsg{display:none}
       }).join("")}</tbody></table>` :
         `<div class="coach-empty">No logged lift with a weight maps to this muscle as a primary mover in the last ${state.settings.levelWeeks || 8} weeks. Log a set with weight and reps to place it on the scale.</div>`;
       const p = r.parts || {}, pct = k => p[k] == null ? "unknown" : Math.round(p[k] * 100) + "%";
-      $("muscleDetails").innerHTML = `<div class="row" style="gap:12px">${levelBadge(L.level)}<span class="muted small">window: last ${state.settings.levelWeeks || 8} weeks · bodyweight ${bodyweightOn(mapDate).toFixed(1)} kg${L.lifts.some(b => b.mode === "assist") ? " (" + bodyweightSource(mapDate).short + ")" : ""}</span></div>
-  ${p4SummaryHtml(selectedMuscle, r, L)}
+      $("muscleDetails").innerHTML = mgHeroHtml(selectedMuscle, r, L) + `<div class="row" style="gap:12px">${levelBadge(L.level)}<span class="muted small">window: last ${state.settings.levelWeeks || 8} weeks · bodyweight ${bodyweightOn(mapDate).toFixed(1)} kg${L.lifts.some(b => b.mode === "assist") ? " (" + bodyweightSource(mapDate).short + ")" : ""}</span></div>
   <div style="margin:12px 0 4px">${lifts}</div>
+  <details class="mg-more" id="mgMore"${mgMoreOpen ? " open" : ""}><summary>Full details and how it is calculated</summary>
+  ${p4SummaryHtml(selectedMuscle, r, L)}
   <h3 style="margin:16px 0 8px">This week's stimulus</h3>
   <div class="row"><b class="metric">${r.score}/100</b><span class="muted small">confidence ${r.confidence}% · ${r.score ? scoreBand(r.score) : "no mapped stimulus"}</span></div>
   <div class="statgrid" style="margin:10px 0"><div class="stat"><div class="metric">${r.direct.toFixed(1)}</div><div class="metric-label">Direct sets</div></div><div class="stat"><div class="metric">${r.secondary.toFixed(1)}</div><div class="metric-label">Secondary</div></div><div class="stat"><div class="metric">${r.indirect.toFixed(1)}</div><div class="metric-label">Indirect</div></div><div class="stat"><div class="metric">${r.total}</div><div class="metric-label">Effective sets</div></div></div>
@@ -4810,8 +4901,140 @@ body:has(#authGate) #bootMsg{display:none}
   <p class="small"><b>Mapped exercises:</b> ${r.exercises.length ? [...new Set(r.exercises)].map(esc).join(", ") : "none this week"}</p>
   ${stimulusPanelHtml(r)}
   ${p4MoreHtml(selectedMuscle, r)}
+  </details>
   <p class="small"><b>Running:</b> ${runs.length} run(s), ${runs.reduce((a, x) => a + (+x.duration || 0), 0)} min this week. Shown separately; never counted as resistance sets.</p>`;
       const dt = $("muscleDetails").querySelector("details.calc-how"); if (dt) dt.addEventListener("toggle", () => { calcOpen = dt.open });
+      const dm = $("mgMore"); if (dm) dm.addEventListener("toggle", () => { mgMoreOpen = dm.open });
+    }
+
+    /* ================= Phase 2 (display upgrade): Muscle Development summary cards and charts =================
+       Everything in this block only READS numbers that calculateMuscles(), muscleLevels(), buildCoachModel() and workingSets() already
+       produce and draws them as bars and cards. It saves nothing, changes no calculation and writes no record. If a card fails to
+       draw, the page keeps showing the original detail below it. */
+    let mgMoreOpen = false;
+    const MG_BAND_PLAIN = ["Too little so far", "Could be better", "Good", "Very good"];
+    const MG_BAND_NAME = ["Insufficient", "Potentially suboptimal", "Adequate", "Well-optimised"];
+    const MG_NOTE_SHORT = {
+      actual: "The work you logged this week, scored 0–100 for each muscle.",
+      planned: "What your routine would give each muscle if every planned set were done.",
+      level: "The strength of your best main lift for each muscle, compared with your bodyweight.",
+      hyper: "The change in your tape measurements at the site that covers each muscle."
+    };
+    /* whole-body fatigue wording from the recovery report -> plain words (the report's own wording stays in the details below) */
+    const MG_FATIGUE = {
+      "Insufficient data to determine": ["Not enough data yet", "na"],
+      "Possible accumulated training stress": ["Stress may be building up", "bad"],
+      "Possible insufficient recovery": ["Recovery may be falling short", "warn"],
+      "Single fatigue indicator; monitor rather than modify": ["One warning sign, keep an eye on it", "watch"],
+      "No strong multi-indicator fatigue signal": ["No strong fatigue signal", "ok"]
+    };
+    function mgNoteHtml(mode) {
+      const sh = MG_NOTE_SHORT[mode], full = MAP_MODE_NOTES[mode] || "";
+      return sh ? `${esc(sh)} <details class="mg-note-more"><summary>More</summary>${esc(full)}</details>` : esc(full);
+    }
+    const mgF1 = v => (+v).toFixed(1);
+    const mgDate = d => { const x = new Date(d + "T12:00:00"); return { d: x.getDate(), m: x.toLocaleDateString(undefined, { month: "short" }) } };
+    function mgArrow(a, b) { const d = a - b; return Math.abs(d) < .05 ? `<span class="mg-chg">same</span>` : d > 0 ? `<span class="mg-chg">▲ ${mgF1(d)}</span>` : `<span class="mg-chg">▼ ${mgF1(-d)}</span>` }
+    function mgFatigueState(model) {
+      if (!model) return ["Could not be worked out", "na"];
+      return MG_FATIGUE[model.fatigueStatus] || [String(model.fatigueStatus || "Not enough data yet"), "na"];
+    }
+    /* selected muscle: score gauge, set mix, this week vs last week, fatigue card */
+    function mgHeroHtml(id, r, L) {
+      try {
+        const s = state.settings, planned = mapMode === "planned", has = x => !!(x && x.stimulus && x.stimulus.n > 0 && x.stimulus.credit > 0);
+        const logged = planned ? calculateMuscles(mapDate, false)[id] : r, prev = calculateMuscles(addDays(mapDate, -7), false)[id];
+        const hc = has(logged), hp = has(prev), model = p4Model();
+        /* 1 · score gauge */
+        let gauge;
+        if (r.total > 0 && r.score > 0) {
+          const bi = BAND_INDEX[scoreBand(r.score)], cuts = [0, +s.red, +s.yellow, +s.blue, 100].map(v => Math.max(0, Math.min(100, v)));
+          const zones = [0, 1, 2, 3].map(i => `<i class="mg-zone${i === bi ? " on" : ""}" style="flex:${Math.max(0.5, cuts[i + 1] - cuts[i])};background:var(--lv${i})"></i>`).join("");
+          gauge = `<div class="mg-head"><span class="mg-big">${r.score}<small> / 100</small></span><span class="mg-say" style="color:var(--lv${bi})">${MG_BAND_PLAIN[bi]}</span></div>
+  <div class="mg-zones" role="img" aria-label="Score ${r.score} out of 100, band ${MG_BAND_NAME[bi]}">${zones}<b class="mg-pin" style="left:${Math.max(1, Math.min(99, r.score))}%"></b></div>
+  <div class="mg-scale"><span>0</span><span>${esc(MG_BAND_NAME[bi])} · confidence ${r.confidence}%</span><span>100</span></div>`;
+        } else {
+          gauge = `<div class="mg-head"><span class="mg-big mg-none">—</span><span class="mg-say muted">${planned ? "Nothing in your plan for this muscle" : "No sets logged for this muscle this week"}</span></div>`;
+        }
+        const top = `<div class="mg-block"><div class="mg-k">${planned ? "Planned" : "This week's"} training score</div>${gauge}</div>`;
+        /* 2 · where the sets come from */
+        let mix = "";
+        if (r.total > 0) {
+          const parts = [["Direct", r.direct, "d"], ["Secondary", r.secondary, "s"], ["Stabiliser", r.indirect, "i"]].filter(x => x[1] > 0);
+          const sum = parts.reduce((a, x) => a + x[1], 0) || 1;
+          mix = `<div class="mg-block"><div class="mg-k">${r.total} effective sets</div>
+  <div class="mg-split" role="img" aria-label="${parts.map(x => x[0] + " " + mgF1(x[1])).join(", ")}">${parts.map(x => `<i class="mg-seg ${x[2]}" style="flex:${x[1] / sum}"></i>`).join("")}</div>
+  <div class="mg-legend">${parts.map(x => `<span><i class="mg-sw ${x[2]}"></i>${x[0]} <b>${mgF1(x[1])}</b></span>`).join("")}</div></div>`;
+        }
+        /* 3 · this week vs last week (logged work only) */
+        let cmp = "";
+        if (!planned || hc) {
+          const rows = [["Effective sets", hc ? logged.total : null, hp ? prev.total : null], ["Training load", hc ? logged.stimulus.stim : null, hp ? prev.stimulus.stim : null], ["Fatigue cost", hc ? logged.stimulus.fatigue : null, hp ? prev.stimulus.fatigue : null]];
+          const body = rows.map(([n, a, b]) => {
+            const mx = Math.max(a || 0, b || 0, 0.0001);
+            return `<div class="mg-cmp-name">${n}</div><div class="mg-pair"><i class="mg-b now" style="width:${a == null ? 0 : Math.max(2, a / mx * 100)}%"></i><i class="mg-b was" style="width:${b == null ? 0 : Math.max(2, b / mx * 100)}%"></i></div><div class="mg-cmp-val"><b>${a == null ? "—" : mgF1(a)}</b><span class="muted"> / ${b == null ? "—" : mgF1(b)}</span>${a != null && b != null ? " " + mgArrow(a, b) : ""}</div>`;
+          }).join("");
+          cmp = `<div class="mg-block"><div class="mg-k">This week vs last week</div>
+  ${hc ? `<div class="mg-cmp">${body}</div><div class="mg-legend"><span><i class="mg-sw now"></i>This week</span><span><i class="mg-sw was"></i>Last week</span></div>${hp ? "" : `<p class="small muted" style="margin:6px 0 0">Nothing logged for this muscle last week, so there is nothing to compare.</p>`}` : `<p class="small muted" style="margin:6px 0 0">No sets logged for this muscle this week, so there is nothing to compare.</p>`}</div>`;
+        }
+        /* 4 · fatigue */
+        const [fHead, tone] = mgFatigueState(model), ml = model && model.rec && model.rec.local && model.rec.local.muscles && model.rec.local.muscles[id];
+        const chk = model && model.rec && model.rec.checkins ? model.rec.checkins[0] : 0;
+        const fat = `<div class="mg-block mg-fat t-${tone}"><div class="mg-k">Fatigue</div>
+  <div class="mg-fhead"><i class="mg-dot"></i><span>${esc(fHead)}</span></div>
+  <p class="small muted" style="margin:2px 0 8px">Whole body${model ? `, from ${chk} check-in${chk === 1 ? "" : "s"} in the last 7 days · confidence ${esc(model.fatigueConfidence)}` : ""}.</p>
+  <ul class="mg-flist">
+    <li><span>This muscle's workload</span><b>${hc ? mgF1(logged.stimulus.fatigue) : "no sets"}</b>${hc && hp ? " " + mgArrow(logged.stimulus.fatigue, prev.stimulus.fatigue) + `<span class="muted small"> vs last week</span>` : ""}</li>
+    <li><span>Soreness you reported</span><b>${ml ? esc(ml.latest.v) + "/10" : "not recorded"}</b>${ml ? `<span class="muted small"> on ${esc(ml.latest.date)}${ml.high ? " · " + ml.high + " high day" + (ml.high === 1 ? "" : "s") : ""}</span>` : ""}</li>
+  </ul>
+  <p class="small muted" style="margin:8px 0 0">Estimates from your sets and check-ins. A heavy workload is not the same as growth.</p></div>`;
+        return `<div class="mg-hero">${top}${mix}${cmp}${fat}</div>`;
+      } catch (err) { try { console.error("Muscle summary failed:", err) } catch (_) { } return "" }
+    }
+    /* the "This week at a glance" panel under the map */
+    function mgGlanceHtml(logged, lev) {
+      const ids = MUSCLES.map(m => m[0]), hit = ids.filter(id => logged[id] && logged[id].total > 0);
+      const nameOf = id => M(id)[1], sel = (id, inner) => `<button type="button" class="mg-row" data-mgsel="${id}" title="Show ${esc(nameOf(id))}">${inner}</button>`;
+      const wk = weekEntries(mapDate), workSets = wk.reduce((a, e) => a + workingSets(e).length, 0);
+      const byScore = hit.slice().sort((a, b) => logged[b].score - logged[a].score || logged[b].total - logged[a].total);
+      const best = byScore[0], untrained = ids.filter(id => !(logged[id] && logged[id].total > 0));
+      const model = p4Model(), [fHead, tone] = mgFatigueState(model);
+      const tiles = `<div class="mg-tiles">
+    <div class="mg-tile"><div class="k">Muscles trained</div><div class="v">${hit.length}<small> of ${ids.length}</small></div><div class="s">with sets this week</div></div>
+    <div class="mg-tile"><div class="k">Working sets</div><div class="v">${workSets}</div><div class="s">logged this week</div></div>
+    <div class="mg-tile"><div class="k">Best covered</div>${best ? `<div class="v" style="color:var(--lv${BAND_INDEX[scoreBand(logged[best].score)]})">${logged[best].score}<small> / 100</small></div><div class="s">${esc(nameOf(best))}</div>` : `<div class="v">—</div><div class="s">no sets logged yet</div>`}</div>
+    <div class="mg-tile mg-fat t-${tone}"><div class="k">Fatigue</div><div class="mg-fhead small"><i class="mg-dot"></i><span>${esc(fHead)}</span></div><div class="s">whole body</div></div>
+  </div>`;
+      /* chart 1: training score per muscle */
+      const row = id => { const d = logged[id], bi = BAND_INDEX[scoreBand(d.score)]; return sel(id, `<span class="mg-nm">${esc(nameOf(id))}</span><span class="mg-track"><i class="mg-fill" style="width:${Math.max(2, d.score)}%;background:var(--lv${bi})"></i></span><span class="mg-val"><b>${d.score}</b><span class="muted"> · ${mgF1(d.total)} sets</span></span>`) };
+      const first = byScore.slice(0, 10), more = byScore.slice(10);
+      const c1 = `<div class="mg-card"><h4>Training score per muscle</h4><p class="cap">Out of 100. Colour shows how well the week's work covers the muscle. Tap a row to open it.</p>
+    ${hit.length ? first.map(row).join("") + (more.length ? `<details class="mg-more"><summary>Show ${more.length} more</summary>${more.map(row).join("")}</details>` : "") : `<div class="coach-empty">No sets logged this week yet. Log a session and this chart fills in.</div>`}
+    ${untrained.length && hit.length ? `<p class="small muted" style="margin:8px 0 0">Not trained this week: ${untrained.slice(0, 6).map(id => esc(nameOf(id))).join(", ")}${untrained.length > 6 ? ` and ${untrained.length - 6} more` : ""}.</p>` : ""}</div>`;
+      /* chart 2: working sets per week, last 8 weeks */
+      const start = weekDates(mapDate)[0], weeks = Array.from({ length: 8 }, (_, i) => addDays(start, -7 * (7 - i)));
+      const vals = weeks.map(w => weekEntries(w).reduce((a, e) => a + workingSets(e).length, 0)), mx = Math.max(...vals, 1);
+      const c2 = `<div class="mg-card"><h4>Working sets per week</h4><p class="cap">The last 8 weeks, all logged exercises. Warm-ups are left out.</p>
+    ${vals.some(v => v > 0) ? `<div class="mg-cols" role="img" aria-label="Working sets per week: ${weeks.map((w, i) => w + " " + vals[i]).join(", ")}">${weeks.map((w, i) => { const dt = mgDate(w); return `<div class="mg-col${w === start ? " cur" : ""}"><span class="n">${vals[i] || ""}</span><i class="bar" style="height:${vals[i] ? Math.max(3, vals[i] / mx * 100) : 0}%"></i><span class="d">${dt.d}<br>${esc(dt.m)}</span></div>` }).join("")}</div>` : `<div class="coach-empty">No working sets logged in the last 8 weeks.</div>`}</div>`;
+      /* chart 3: where the fatigue comes from */
+      const fat = ids.filter(id => logged[id] && logged[id].stimulus && logged[id].stimulus.n > 0 && logged[id].stimulus.fatigue > 0).sort((a, b) => logged[b].stimulus.fatigue - logged[a].stimulus.fatigue).slice(0, 6), fmx = fat.length ? logged[fat[0]].stimulus.fatigue : 1;
+      const c3 = `<div class="mg-card"><h4>Where the fatigue comes from</h4><p class="cap">The 6 muscles with the heaviest workload this week (estimate). Longer bar = harder on that muscle.</p>
+    ${fat.length ? fat.map(id => sel(id, `<span class="mg-nm">${esc(nameOf(id))}</span><span class="mg-track"><i class="mg-fill" style="width:${Math.max(3, logged[id].stimulus.fatigue / fmx * 100)}%;background:var(--accent)"></i></span><span class="mg-val"><b>${mgF1(logged[id].stimulus.fatigue)}</b></span>`)).join("") : `<div class="coach-empty">No logged sets this week to estimate from.</div>`}</div>`;
+      /* chart 4: strength levels */
+      const cnt = [0, 0, 0, 0], none = []; ids.forEach(id => { const l = lev[id] && lev[id].level; if (l == null) none.push(id); else cnt[l]++ });
+      const done = cnt.reduce((a, b) => a + b, 0);
+      const c4 = `<div class="mg-card"><h4>Strength levels</h4><p class="cap">How many muscles sit at each level, from your best main lift for each.</p>
+    ${done ? `<div class="mg-split big" role="img" aria-label="${LEVELS.map((l, i) => l.name + " " + cnt[i]).join(", ")}, no logged lift ${none.length}">${cnt.map((n, i) => n ? `<i class="mg-seg" style="flex:${n};background:var(--lv${i})"></i>` : "").join("")}${none.length ? `<i class="mg-seg none" style="flex:${none.length}"></i>` : ""}</div>` : `<div class="coach-empty">No logged lift with a weight maps to a muscle yet.</div>`}
+    <div class="mg-legend">${LEVELS.map((l, i) => `<span><i class="mg-sw" style="background:var(--lv${i})"></i>${esc(l.name)} <b>${cnt[i]}</b></span>`).join("")}<span><i class="mg-sw none"></i>No lift <b>${none.length}</b></span></div></div>`;
+      return `<h3>This week at a glance</h3><p class="small muted" style="margin:2px 0 0">Logged work for the week shown above${mapMode === "planned" ? " (not your plan)" : ""}. Estimates, not measurements.</p>${tiles}<div class="mg-grid">${c1}${c2}${c3}${c4}</div>`;
+    }
+    function mgRenderGlance(stim, lev) {
+      const box = $("mapGlance"); if (!box) return;
+      try {
+        const logged = mapMode === "actual" ? stim : calculateMuscles(mapDate, false);
+        box.innerHTML = mgGlanceHtml(logged, lev);
+        box.querySelectorAll("[data-mgsel]").forEach(b => b.onclick = () => { selectMuscle(b.dataset.mgsel); try { $("mapFigure").scrollIntoView({ behavior: "smooth", block: "start" }) } catch (e) { } });
+      } catch (err) { try { console.error("Glance panel failed:", err) } catch (_) { } box.innerHTML = "" }
     }
 
     /* ============================ SESSION LOGGING (set-by-set cards) ============================ */
