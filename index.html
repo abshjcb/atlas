@@ -2773,10 +2773,10 @@ body:has(#authGate) #bootMsg{display:none}
     <div class="banner nv-off" id="offBanner" role="status" hidden><span>You are offline. What you log is still saved on this device. Syncing to your account needs a connection.</span></div>
     <div class="banner nv-err" id="errBanner" role="alert" hidden><span>Something went wrong on this page. If a button stopped working, reload it: reloading does not erase saved data. Technical details are in the browser console (F12).</span><span class="row"><button type="button" id="errReload">Reload page</button><button type="button" id="errDismiss">Dismiss</button></span></div>
     <nav class="tabs" aria-label="Main navigation">
-      <button class="active" data-tab="overview" aria-current="page">Overview</button><button data-tab="map">Muscle Development</button><button data-tab="routine">Routine &amp; Logs</button><button data-tab="recovery">Recovery</button><button data-tab="nutrition">Nutrition</button><button data-tab="running">Running</button><button data-tab="analysis">Analytics</button><button data-tab="intelligence">Training Intelligence</button><button data-tab="body">Body Measurements</button><button data-tab="settings">Settings &amp; Evidence</button>
+      <button class="active" data-tab="map" aria-current="page">Muscle Development</button><button data-tab="routine">Routine &amp; Logs</button><button data-tab="intelligence">Training Intelligence</button><button data-tab="recovery">Recovery</button><button data-tab="nutrition">Nutrition</button><button data-tab="running">Running</button><button data-tab="analysis">Analytics</button><button data-tab="body">Body Measurements</button><button data-tab="settings">Settings &amp; Evidence</button>
     </nav>
 
-    <section id="overview" class="view active">
+    <section id="overview" class="view" hidden>
       <div class="sec-head">
         <h2>Overview</h2>
         <div class="sub">Where things stand today, read from your own logs. Each card opens the section behind it.</div>
@@ -2785,7 +2785,7 @@ body:has(#authGate) #bootMsg{display:none}
       <div class="notice" style="margin-top:14px">Everything here is an estimate from what you logged, not a diagnosis. A value you did not record is shown as “not recorded”, never as 0.</div>
     </section>
 
-    <section id="map" class="view">
+    <section id="map" class="view active">
       <div class="map-head">
         <div>
           <h2>Muscle development</h2>
@@ -5472,10 +5472,10 @@ body:has(#authGate) #bootMsg{display:none}
     /* ================= Phase 12: sections, Overview, messages, chart readouts =================
        Everything in this block only READS the data the app already has and draws it, or shows/hides parts of the page.
        Nothing here saves, loads, syncs, signs in or changes any record. */
-    const NV_SECTIONS = [["overview", "Overview"], ["map", "Muscle Development"], ["routine", "Routine & Logs"], ["recovery", "Recovery"], ["nutrition", "Nutrition"], ["running", "Running"], ["analysis", "Analytics"], ["intelligence", "Training Intelligence"], ["body", "Body Measurements"], ["settings", "Settings & Evidence"]];
-    const NV_VIEWS = ["overview", "map", "routine", "recovery", "nutrition", "running", "analysis", "progress", "intelligence", "body", "settings"];
+    const NV_SECTIONS = [["map", "Muscle Development"], ["routine", "Routine & Logs"], ["intelligence", "Training Intelligence"], ["recovery", "Recovery"], ["nutrition", "Nutrition"], ["running", "Running"], ["analysis", "Analytics"], ["body", "Body Measurements"], ["settings", "Settings & Evidence"]];
+    const NV_VIEWS = ["map", "routine", "recovery", "nutrition", "running", "analysis", "progress", "intelligence", "body", "settings"];
     const NV_DAYTAGS = ["Pull A", "Legs A", "Push A", "Pull B", "Legs B", "Push B", "Rest"];
-    let nvCurrent = "overview", nvStarted = false, nvBound = false, nvErrAt = 0;
+    let nvCurrent = "map", nvStarted = false, nvBound = false, nvErrAt = 0;
     function nvGroup(id) { return id === "progress" ? "analysis" : id }
     function nvHashId() { const h = String(location.hash || "").replace(/^#/, ""); return NV_VIEWS.includes(h) ? h : null }
     function nvSetHash(id) { try { if (nvHashId() !== id && window.history && history.pushState) history.pushState(null, "", "#" + id) } catch (e) { } }
@@ -5508,7 +5508,7 @@ body:has(#authGate) #bootMsg{display:none}
     function nvScrollTop() { try { const el = document.scrollingElement || document.documentElement; if (el) el.scrollTop = 0 } catch (e) { } }
     function goSection(id, opts) {
       opts = opts || {};
-      if (!NV_VIEWS.includes(id) || !$(id)) id = "overview";
+      if (!NV_VIEWS.includes(id) || !$(id)) id = "map";
       nvCurrent = id;
       const g = nvGroup(id);
       document.querySelectorAll(".tabs button[data-tab]").forEach(b => { const on = b.dataset.tab === g; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current") });
@@ -5556,12 +5556,12 @@ body:has(#authGate) #bootMsg{display:none}
       const rl = $("errReload"); if (rl) rl.onclick = () => location.reload();
       const dm = $("errDismiss"); if (dm) dm.onclick = () => { $("errBanner").hidden = true };
     }
-    /* called once at the very end of init(): removes the loading message, applies a #section link, shows the Overview */
+    /* called once at the very end of init(): removes the loading message, applies a #section link, shows Muscle Development first (the Overview page was removed from the menu) */
     function nvStart() {
       const first = !nvStarted; nvStarted = true;
       const bm = $("bootMsg"); if (bm) bm.remove();
       nvOnline();
-      goSection(first ? (nvHashId() || "overview") : nvCurrent, { noHash: true, noScroll: true });
+      goSection(first ? (nvHashId() || "map") : nvCurrent, { noHash: true, noScroll: true });
     }
 
     /* ---------- Overview: read-only cards, each one calculated on its own ---------- */
