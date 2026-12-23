@@ -2876,6 +2876,17 @@ details.ti-fold{margin-top:4px}
 details.ti-fold>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;padding:8px 0}
 details.ti-fold[open]>summary{margin-bottom:8px}
 @media(max-width:480px){.ti-head{font-size:16px}.ti-card{padding:12px}}
+/* ===== Phase 4 display upgrade: Recovery report (layout and colour only) ===== */
+.rc-top{margin:8px 0 12px}
+.rc-flags{margin-top:6px;line-height:1.5}
+.rc-cards{margin-bottom:6px}
+.rc-why{flex:1 0 100%;font-size:12px;color:#b9b9c4;line-height:1.4;margin:0 0 4px 20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rc-grid{display:grid;grid-template-columns:minmax(72px,auto) repeat(7,minmax(0,1fr));gap:3px;align-items:center}
+.rc-h{font-size:10px;color:var(--muted);text-align:center;line-height:1.25}
+.rc-l{font-size:12px;color:#c4c4cf;padding-right:6px;line-height:1.2}
+.rc-c{height:26px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:650;color:#fff;min-width:0}
+.rc-c.no{background:transparent;color:#555;font-weight:400;box-shadow:inset 0 0 0 1px #23232b}
+@media(max-width:480px){.rc-grid{grid-template-columns:minmax(60px,auto) repeat(7,minmax(0,1fr));gap:2px}.rc-l{font-size:11px;padding-right:2px}.rc-c{height:24px;font-size:10px}}
 </style>
 </head>
 
@@ -5150,6 +5161,60 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       } catch (err) { try { console.error("Training Intelligence summary failed:", err) } catch (_) { } box.innerHTML = "" }
     }
 
+    /* ================= Phase 4 (display upgrade): Recovery & fatigue report summary =================
+       Reads only what recoveryReport() already returns (and your logged check-ins, sets and runs for the 7-day grid) and draws it as
+       cards, traffic lights, a colour grid and bars. It saves nothing and changes no number, status or suggestion. The full original
+       report (recHtml "full") is still shown, unchanged, in the fold-out underneath. */
+    let rcMoreOpen = false;
+    const RC_NAMES = { local: "Muscles & joints", systemic: "Whole body", sleep: "Sleep", workload: "Workload", performance: "Performance", running: "Running" };
+    const RC_PAT_TONE = { found: "warn", none: "ok", insufficient: "na", noted: "na" };
+    /* [row label, record key, "bad" = higher is worse / "good" = higher is better] */
+    const RC_GRID = [["Sleep (h)", "sleep", "hours"], ["Sleep quality", "sleepQ", "good"], ["Fatigue", "fatigue", "bad"], ["Energy", "energy", "good"], ["Motivation", "motivation", "good"], ["Stress", "stress", "bad"], ["Soreness", "soreness", "bad"], ["Joints", "joint", "bad"]];
+    function rcCell(v, kind, max) {
+      if (v === "" || v == null || !Number.isFinite(+v)) return `<span class="rc-c no" title="not recorded">–</span>`;
+      const n = +v, pct = kind === "hours" ? Math.max(8, Math.min(90, n / 10 * 90)) : kind === "count" ? Math.max(12, Math.min(90, n / Math.max(max, 1) * 90)) : Math.max(8, Math.min(90, n * 9)), col = kind === "bad" ? "var(--lv0)" : kind === "good" ? "var(--lv2)" : "var(--accent)";
+      return `<span class="rc-c" style="background:color-mix(in srgb,${col} ${pct}%,#15151b)">${esc(String(n % 1 ? n.toFixed(1) : n))}</span>`;
+    }
+    function rcGridHtml(rep) {
+      const days = rep.windowDays || [], recs = days.map(d => { const r = state.recovery && state.recovery[d]; return r && typeof r === "object" && !Array.isArray(r) ? r : {} });
+      const sets = days.map(d => recList(state.workouts, d).filter(e => e && e.completed).reduce((a, e) => a + workingSets(e).length, 0));
+      const mins = days.map(d => recList(state.runs, d).filter(r => r && r.completed && /run/i.test(String(r.type || ""))).reduce((a, r) => a + (+r.duration || 0), 0));
+      const head = days.map(d => { const x = new Date(d + "T12:00:00"); return `<span class="rc-h">${esc(x.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 3))}<br>${x.getDate()}</span>` }).join("");
+      const rows = RC_GRID.map(([lab, key, kind]) => `<span class="rc-l">${lab}</span>${recs.map(r => rcCell(r[key], kind)).join("")}`).join("");
+      const sm = Math.max(...sets, 1), mm = Math.max(...mins, 1);
+      const train = `<span class="rc-l">Sets (logged)</span>${sets.map(v => v > 0 ? rcCell(v, "count", sm) : `<span class="rc-c no" title="nothing logged">–</span>`).join("")}<span class="rc-l">Run (min)</span>${mins.map(v => v > 0 ? rcCell(v, "count", mm) : `<span class="rc-c no" title="no run logged">–</span>`).join("")}`;
+      return `<div class="mg-card"><h4>The last 7 days</h4><p class="cap">Your check-ins next to your training. Stronger colour = bigger number. Red: higher is worse. Blue: higher is better. A dash means not recorded.</p>
+    <div class="rc-grid"><span></span>${head}${rows}${train}</div></div>`;
+    }
+    function rcSummaryHtml(rep) {
+      const o = rep.overall, [head, tone] = MG_FATIGUE[o.status] || [String(o.status), "na"], nm = ids => (ids || []).map(i => RC_NAMES[i] || i).join(", ");
+      const [c0, c1, c2] = rep.checkins || [0, 0, 0], d0 = rep.windowDays && rep.windowDays[0], d6 = rep.windowDays && rep.windowDays[6];
+      const fmt = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      const flags = [(o.elevated || []).length ? `<b>Elevated:</b> ${esc(nm(o.elevated))}` : "", (o.watching || []).length ? `<b>Watching:</b> ${esc(nm(o.watching))}` : ""].filter(Boolean).join("<br>");
+      const top = `<div class="ti-card t-${tone} rc-top"><div class="ti-ic" aria-hidden="true">♥</div><div class="ti-tx"><div class="ti-lab">Recovery &amp; fatigue</div><div class="ti-head">${esc(head)}</div>
+    <div class="ti-sub">${c0} check-in${c0 === 1 ? "" : "s"} in the last 7 days${d0 ? ` (${esc(fmt(d0))} – ${esc(fmt(d6))})` : ""} · ${esc(o.confidence)} confidence</div>${flags ? `<div class="ti-sub rc-flags">${flags}</div>` : ""}</div></div>`;
+      const s = rep.suggestions && rep.suggestions[0];
+      const todo = s ? `<div class="mg-card"><h4>What to do</h4><p class="cap">The top suggestion from your logs. It never changes your routine by itself.</p>
+    <div class="ti-rec-h"><b>${esc(s.action)}</b><span class="mg-chg">${esc(s.confidence)} confidence</span></div><div class="ti-rec-a">${esc(s.text)}</div>${rep.suggestions.length > 1 ? `<p class="small muted" style="margin:6px 0 0">${rep.suggestions.length - 1} more suggestion${rep.suggestions.length === 2 ? "" : "s"} in the full report below.</p>` : ""}</div>` : "";
+      const sig = `<div class="mg-card"><h4>Six signals</h4><p class="cap">Each is checked over the last 7 days. A dot is a signal to look at, not a diagnosis.</p>
+    <ul class="ti-list">${rep.indicators.map(x => { const t = TI_REC_TONE[x.status] || "na", why = (x.status === "elevated" || x.status === "watch") && x.lines && x.lines[0] ? `<div class="rc-why">${esc(x.lines[0])}</div>` : ""; return `<li class="ti-dotrow t-${t}" style="flex-wrap:wrap"><i class="mg-dot"></i><span class="nm">${esc(RC_NAMES[x.id] || x.label)}</span><span class="st">${esc(REC_STATE[x.status] || x.status)}</span>${why}</li>` }).join("")}</ul></div>`;
+      const mus = rep.local && rep.local.muscles ? Object.values(rep.local.muscles).filter(m => m && m.latest).sort((a, b) => b.latest.v - a.latest.v || b.high - a.high).slice(0, 6) : [];
+      const sore = mus.length ? `<div class="mg-card"><h4>Sore muscles</h4><p class="cap">Your latest soreness rating for each muscle you rated, out of 10.</p>
+    ${mus.map(m => `<div class="mg-row ti-lrow"><span class="mg-nm">${esc(m.name)}</span><span class="mg-track"><i class="mg-fill" style="width:${Math.max(4, m.latest.v * 10)}%;background:var(--lv0);opacity:${(0.4 + m.latest.v * 0.06).toFixed(2)}"></i></span><span class="mg-val"><b>${esc(m.latest.v)}</b><span class="muted">/10${m.high ? ` · ${m.high} high day${m.high === 1 ? "" : "s"}` : ""}</span></span></div>`).join("")}</div>` : "";
+      const dl = rep.deload, stressed = dl && dl.windows ? dl.windows.filter(w => w.stressed).length : 0, dlData = !!(dl && dl.windows && dl.windows.some(w => w.checkins > 0));
+      const pat = `<div class="mg-card"><h4>Patterns and deload check</h4><p class="cap">Patterns need several days of data. One bad day is never counted.</p>
+    <ul class="ti-list">${(rep.patterns || []).map(p => `<li class="ti-dotrow t-${RC_PAT_TONE[p.state] || "na"}"><i class="mg-dot"></i><span class="nm">${esc(p.label)}</span><span class="st">${esc(REC_PAT_STATE[p.state] || p.state)}</span></li>`).join("")}
+    ${dl ? `<li class="ti-dotrow t-${dl.met ? "bad" : dlData ? "ok" : "na"}"><i class="mg-dot"></i><span class="nm">Deload check: ${stressed} of ${dl.windows.length} weeks with warning signs (${dl.weeks} in a row needed)</span><span class="st">${dl.met ? "Deload suggested" : dlData ? "Not needed" : "Not enough data"}</span></li>` : ""}</ul></div>`;
+      return `${top}<div class="mg-grid rc-cards">${todo}${sig}${rcGridHtml(rep)}${sore}${pat}</div><h3 class="ti-h" style="margin-top:18px">Full report</h3>`;
+    }
+    function renderRecoveryReport() {
+      const box = $("recoveryReport"); if (!box) return;
+      const rep = recoveryReport(selectedRecDate), full = recHtml(rep, "full");
+      let sum = ""; try { sum = rep ? rcSummaryHtml(rep) : "" } catch (err) { try { console.error("Recovery summary failed:", err) } catch (_) { } sum = "" }
+      box.innerHTML = sum ? sum + `<details class="ti-fold" id="rcMore"${rcMoreOpen ? " open" : ""}><summary>Show every indicator, pattern and suggestion with the records behind them</summary>${full}</details>` : full;
+      const dm = $("rcMore"); if (dm) dm.addEventListener("toggle", () => { rcMoreOpen = dm.open });
+    }
+
     /* ============================ SESSION LOGGING (set-by-set cards) ============================ */
     function lastEntryBefore(name, date) {
       const ds = Object.keys(state.workouts).filter(d => d < date).sort().reverse();
@@ -6103,7 +6168,6 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       const dl = rep.deload, dlTxt = `Deload check: whole-body fatigue elevated together with falling performance or persistent soreness, in ${dl.weeks} weeks in a row needed. ${dl.windows.length ? dl.windows.map(w => `Week to ${w.end}: ${w.checkins} check-in(s), ${w.stressed ? "warning signs" : "no such combination"}`).join("; ") + "." : ""}`;
       return head + `<h3 class="p4-h">Indicators</h3>${ind}<h3 class="p4-h">Patterns</h3>${pats}<h3 class="p4-h">Suggestions</h3>${sug}<p class="small muted">${esc(dlTxt)}</p><p class="small muted">These are estimates from your own logs, not a diagnosis. One hard session, one sore day or one bad night never triggers a suggestion on its own. The app does not change your routine; any change is yours to make. Settings → “Recovery and fatigue” holds the numbers behind this report, with their evidence.</p>`;
     }
-    function renderRecoveryReport() { const box = $("recoveryReport"); if (box) box.innerHTML = recHtml(recoveryReport(selectedRecDate), "full") }
     function renderAnalysis() {
       let date = $("analysisDate").value || selectedDate, ds = weekDates(date), actual = weekEntries(date), planned = ds.flatMap(d => routineFor(d).map(e => ({ ...e, date: d }))), plannedSets = planned.reduce((a, e) => a + (+e.sets || 0), 0), actualSets = actual.reduce((a, e) => a + (+e.sets || 0), 0), sessions = ds.filter(d => (state.workouts[d] || []).some(e => e.completed)).length, runs = ds.flatMap(d => (state.runs[d] || []).filter(r => r.completed).map(r => ({ ...r, date: d }))), totalRun = runs.reduce((a, r) => a + (+r.duration || 0), 0), dist = runs.reduce((a, r) => a + (+r.distance || 0), 0), rirs = actual.filter(e => e.rir !== "").map(e => +e.rir), data = calculateMuscles(date, false);
       $("analysisStats").innerHTML = [["Planned working sets", plannedSets], ["Completed working sets", actualSets], ["Resistance sessions", sessions + "/6"], ["Average recorded RIR", rirs.length ? (rirs.reduce((a, b) => a + b, 0) / rirs.length).toFixed(1) : "Unknown"], ["Conditioning sessions", runs.length], ["Conditioning duration", totalRun + " min"], ["Known run distance", dist ? dist.toFixed(1) + " km" : "Unknown"], ["Week commencing", ds[0]]].map(x => `<div class="stat"><div class="metric">${x[1]}</div><div class="metric-label">${x[0]}</div></div>`).join("");
