@@ -2910,6 +2910,25 @@ details.ti-fold[open]>summary{margin-bottom:8px}
 .pr-strip b{display:block;font-size:24px;letter-spacing:-.03em;margin:0 0 2px;color:var(--text)}
 #strengthBox .pg-snap{margin:12px 0 4px}
 @media(max-width:480px){.an-days{height:150px}.pr-strip{grid-template-columns:repeat(2,1fr)}.pr-strip b{font-size:21px}}
+/* ===== Phase 6 display upgrade: Running (layout and colour only) ===== */
+.ti-dotrow.t-info{--t:var(--accent)}
+.mg-col .n.nr{color:var(--muted);font-weight:500}
+.rn-svg{display:block;width:100%;height:auto;max-height:240px}
+.rn-gr{stroke:#23232b;stroke-width:1}
+.rn-tx{fill:var(--muted);font-size:10px;font-family:inherit}
+.rn-ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;opacity:.8}
+.rn-pt{fill:#0b0b0e;stroke:var(--accent);stroke-width:2}
+.rn-pt.last{fill:var(--accent)}
+.rn-run{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #16161c}
+.rn-run:first-of-type{border-top:0}
+.rn-d{font-size:12px;color:var(--muted);line-height:1.25}
+.rn-m b{display:block;font-size:13px}
+.rn-m span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.rn-p{text-align:right;font-size:12px;color:var(--muted);line-height:1.3}
+.rn-p b{font-size:15px;color:var(--text);margin-right:3px}
+.rn-p span{display:inline-block}
+.rn-p .rn-e{display:block}
+#running .panel>.ti-fold{margin-top:10px}
 </style>
 </head>
 
@@ -3163,9 +3182,10 @@ details.ti-fold[open]>summary{margin-bottom:8px}
     <section id="running" class="view">
       <div class="sec-head">
         <h2>Running</h2>
-        <div class="sub">Log runs, see how the last 4 weeks look and follow your running progression. Pace and speed are calculated only from a valid duration and distance.</div>
+        <div class="sub">Your last few weeks at a glance, the full report, and your running log.</div>
       </div>
-      <div class="split">
+      <div id="runSummary"></div>
+      <div class="split" style="margin-top:16px">
         <div>
           <div class="row" style="align-items:flex-end;margin-bottom:12px"><div class="field"><label for="runDate">Date for the running log</label><input type="date" id="runDate" style="max-width:170px"></div><span class="small muted">This is the same day shown in Routine &amp; Logs.</span></div>
           <div class="panel conditioning">
@@ -3183,7 +3203,8 @@ details.ti-fold[open]>summary{margin-bottom:8px}
             <div class="between">
               <h2>Running report</h2><span class="coach-tag">estimates, not a diagnosis</span>
             </div>
-            <div id="runReportBox"></div>
+            <p class="small muted" style="margin:6px 0 0">The short version is at the top of this page.</p>
+            <details class="ti-fold" id="runMore"><summary>Show the full running report (every reading, the suggestions and the records behind them)</summary><div id="runReportBox"></div></details>
           </div>
         <div class="panel" style="margin-top:14px">
           <h2>Running progression</h2>
@@ -5324,6 +5345,90 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       } catch (err) { try { console.error("Weekly charts failed:", err) } catch (_) { } wb.innerHTML = "" }
     }
 
+    /* ================= Phase 6 (display upgrade): Running =================
+       Reads only what the Running report already works out (runReport(), runWeek(), runDay()). It writes nothing and changes no number:
+       weekly totals and pace follow the same rules as the report (completed runs only; pace only when distance AND time are both valid).
+       If anything here fails, the original report and chart below are still drawn. */
+    const RN_STATE = { watch: ["watch", "Worth a look"], clear: ["ok", "No clear signal"], info: ["info", "For information"], insufficient: ["na", "Not enough data"], none: ["na", "No runs"] };
+    const RN_NAME = { distance: "Weekly distance", frequency: "How often you run", intensity: "Easy or hard", pace: "Pace and heart rate", soreness: "Leg soreness on run days", near: "Runs close to leg days", lower: "Leg lifts while running" };
+    const RN_HEAD = { "Worth a look": ["Something to look at", "watch"], "No clear signal": ["Nothing flagged", "ok"], "Insufficient data to determine": ["Not enough data yet", "na"] };
+    const RN_MIX = [["Easy aerobic", "Easy", "var(--lv2)"], ["Demanding", "Hard", "#ff9b3a"], ["Long-duration", "Long", "var(--lv3)"], ["Unclassified", "Not classified", "#4a4a58"]];
+    const rnPace = p => { if (p === null || p === undefined || !Number.isFinite(p)) return "—"; const s = Math.round(p * 60); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") };
+    const rnDay = d => { const x = mgDate(d); return x.d + " " + x.m };
+    const rnN = x => x === 1 ? "" : "s";
+    function rnCardsHtml(rep) {
+      const cur = rep.cur; if (!cur) return "";
+      const prev = rep.weeks.slice(0, 3), dr = rep.readings.find(x => x.id === "distance") || {}, before = prev.map(w => w.n).join(", ");
+      const runs = cur.n ? tiCard("info", "✓", "Runs", `${cur.n} run${rnN(cur.n)}`, `last 7 days · the 3 weeks before: ${before}`) : tiCard("na", "✓", "Runs", "No runs", `none logged in the last 7 days · the 3 weeks before: ${before}`);
+      let dist;
+      if (cur.distN) {
+        const tone = dr.status === "watch" ? "watch" : dr.status === "clear" ? "ok" : "info";
+        const cmp = dr.base !== null && dr.base !== undefined ? (dr.pct === null || dr.pct === undefined ? `earlier weeks averaged ${recR1(dr.base)} km` : `${dr.pct >= 0 ? "+" : ""}${dr.pct}% vs the earlier weeks (${recR1(dr.base)} km)`) : "no earlier week with distance to compare";
+        dist = tiCard(tone, "↗", "Distance", `${recR1(cur.dist)} km`, cmp + (cur.distN < cur.n ? ` · distance on ${cur.distN} of ${cur.n} runs` : ""));
+      } else dist = cur.n ? tiCard("na", "↗", "Distance", "Not recorded", `${cur.n} run${rnN(cur.n)} without a distance`) : tiCard("na", "↗", "Distance", "No runs", "nothing to add up this week");
+      const pp = prev.filter(w => w.paceN), earlier = pp.length ? pp.map(w => rnPace(w.pace)).join(", ") : "";
+      const pace = cur.paceN ? tiCard("info", "◉", "Average pace", `${rnPace(cur.pace)} min/km`, `${cur.paceN} run${rnN(cur.paceN)} with distance and time${earlier ? ` · earlier weeks ${earlier}` : ""}`)
+        : cur.n ? tiCard("na", "◉", "Average pace", "Not recorded", "needs a distance and a time on a run") : tiCard("na", "◉", "Average pace", "No runs", "nothing to work out this week");
+      const eff = cur.rpe.avg !== null ? tiCard("info", "▮", "Effort", `${recR1(cur.rpe.avg)} out of 10`, `average effort (RPE) over ${cur.rpe.n} run${rnN(cur.rpe.n)}`)
+        : cur.n ? tiCard("na", "▮", "Effort", "Not recorded", "no effort rating on this week's runs") : tiCard("na", "▮", "Effort", "No runs", "nothing to rate this week");
+      const [hd, tone] = RN_HEAD[rep.label] || [String(rep.label), "na"];
+      const all = tiCard(tone, "◎", "Last 4 weeks", hd, rep.totalRuns ? `${rep.confidence} confidence · ${rep.totalRuns} run${rnN(rep.totalRuns)} in ${rep.weeksWith} of 4 weeks` : "no runs logged in the last 4 weeks");
+      return `<div class="ti-cards">${runs}${dist}${pace}${eff}${all}</div>`;
+    }
+    function rnWeekChart(wks) {
+      const vals = wks.map(w => w.distN ? w.dist : null), mx = Math.max(...vals.map(v => v || 0), 0.1);
+      if (!vals.some(v => v)) return `<div class="coach-empty">No distance recorded in the last 8 weeks.</div>`;
+      return `<div class="mg-cols" role="img" aria-label="Kilometres per 7-day stretch: ${wks.map((w, i) => w.end + " " + (vals[i] === null ? (w.n ? "runs without distance" : "no runs") : recR1(vals[i]))).join(", ")}">${wks.map((w, i) => { const dt = mgDate(w.end), v = vals[i]; return `<div class="mg-col${i === wks.length - 1 ? " cur" : ""}"><span class="n sm${v === null ? " nr" : ""}">${v !== null ? recR1(v) : (w.n ? "n/r" : "")}</span><i class="bar" style="height:${v ? Math.max(3, v / mx * 100) : 0}%"></i><span class="d">${dt.d}<br>${esc(dt.m)}</span></div>` }).join("")}</div>`;
+    }
+    function rnPaceChart(pts) {
+      if (pts.length < 2) return `<div class="coach-empty">${pts.length ? `Only 1 run has both a distance and a time so far (${rnPace(pts[0].pace)} min/km). A line needs at least 2.` : "No run has both a distance and a time yet, so pace cannot be worked out."}</div>`;
+      const W = 340, H = 176, L = 40, R = 12, T = 12, B = 26, ps = pts.map(p => p.pace), lo = Math.min(...ps), hi = Math.max(...ps), pad = Math.max(0.15, (hi - lo) * 0.15), y0 = lo - pad, y1 = hi + pad;
+      const t = d => Date.parse(d + "T12:00:00") / 86400000, t0 = t(pts[0].date), span = Math.max(t(pts[pts.length - 1].date) - t0, 1);
+      const X = d => L + (t(d) - t0) / span * (W - L - R), Y = p => T + (p - y0) / (y1 - y0) * (H - T - B);
+      const stp = y1 - y0 > 3 ? 1 : y1 - y0 > 1.2 ? 0.5 : 0.25, ticks = []; for (let v = Math.ceil(y0 / stp) * stp; v <= y1 + 1e-9; v += stp) ticks.push(v);
+      const grid = ticks.map(p => `<line class="rn-gr" x1="${L}" x2="${W - R}" y1="${Y(p).toFixed(1)}" y2="${Y(p).toFixed(1)}"/><text class="rn-tx" x="${L - 6}" y="${(Y(p) + 3.5).toFixed(1)}" text-anchor="end">${rnPace(p)}</text>`).join("");
+      const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p.date).toFixed(1)},${Y(p.pace).toFixed(1)}`).join("");
+      const dots = pts.map((p, i) => `<circle class="rn-pt${i === pts.length - 1 ? " last" : ""}" cx="${X(p.date).toFixed(1)}" cy="${Y(p.pace).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : 3.5}"><title>${esc(rnDay(p.date))} · ${rnPace(p.pace)} min/km · ${recR1(p.dist)} km</title></circle>`).join("");
+      return `<svg class="rn-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pace per run, min/km: ${pts.map(p => p.date + " " + rnPace(p.pace)).join(", ")}">${grid}<path class="rn-ln" d="${line}"/>${dots}<text class="rn-tx" x="${L}" y="${H - 6}" text-anchor="start">${esc(rnDay(pts[0].date))}</text><text class="rn-tx" x="${W - R}" y="${H - 6}" text-anchor="end">${esc(rnDay(pts[pts.length - 1].date))}</text></svg>`;
+    }
+    function rnMixHtml(rep) {
+      const tot = RN_MIX.map(m => rep.weeks.reduce((a, w) => a + (w.cls ? w.cls[m[0]] || 0 : 0), 0)), sum = tot.reduce((a, b) => a + b, 0);
+      if (!sum) return `<div class="coach-empty">No runs in the last 4 weeks.</div>`;
+      return `<div class="mg-split big" role="img" aria-label="${RN_MIX.map((m, i) => m[1] + " " + tot[i]).join(", ")}">${RN_MIX.map((m, i) => tot[i] ? `<i class="mg-seg" style="flex:${tot[i]};background:${m[2]}"></i>` : "").join("")}</div>
+    <div class="mg-legend">${RN_MIX.map((m, i) => tot[i] ? `<span><i class="mg-sw" style="background:${m[2]}"></i>${m[1]} <b>${tot[i]}</b></span>` : "").join("")}</div>
+    <p class="cap" style="margin:8px 0 0">Hard = tempo, interval or effort 8/10 or more. Easy = easy run or effort 4/10 or less. “Not classified” has no type or effort to go by.</p>`;
+    }
+    function rnReadingsHtml(rep) {
+      if (!rep.readings.length) return `<div class="coach-empty">Not enough data yet.</div>`;
+      return `<ul class="ti-list">${rep.readings.map(x => { const [tone, st] = RN_STATE[x.status] || ["na", String(x.status)], why = x.status === "watch" && x.lines && x.lines[0] ? `<div class="rc-why">${esc(x.lines[0])}</div>` : ""; return `<li class="ti-dotrow t-${tone}" style="flex-wrap:wrap"><i class="mg-dot"></i><span class="nm">${esc(RN_NAME[x.id] || x.label)}</span><span class="st">${esc(st)}</span>${why}</li>` }).join("")}</ul>`;
+    }
+    function rnLatestHtml() {
+      const all = []; Object.keys(state.runs || {}).sort().reverse().forEach(d => { if (all.length < 5) runsOn(d).forEach(r => all.push(r)) });
+      const list = all.slice(0, 5); if (!list.length) return "";
+      const num = v => String(Math.round(v * 10) / 10);
+      const row = r => `<div class="rn-run"><div class="rn-d">${esc(rnDay(r.date))}</div><div class="rn-m"><b>${esc(r.type)}</b><span>${r.dist !== null ? num(r.dist) + " km" : "distance not recorded"} · ${r.dur !== null ? num(r.dur) + " min" : "time not recorded"}</span></div><div class="rn-p">${r.dist !== null && r.dur !== null ? `<b>${rnPace(r.dur / r.dist)}</b><span>min/km</span>` : ""}${r.rpe !== null ? `<span class="rn-e">effort ${num(r.rpe)}/10</span>` : ""}</div></div>`;
+      return `<div class="mg-card"><h4>Latest runs</h4><p class="cap">Your 5 most recent completed runs.</p>${list.map(row).join("")}</div>`;
+    }
+    function rnSummaryHtml(rep) {
+      const end = rep.end, wks = Array.from({ length: 8 }, (_, k) => runWeek(addDays(end, -7 * (7 - k))));
+      const pts = []; Array.from({ length: 84 }, (_, i) => addDays(end, i - 83)).forEach(d => runsOn(d).forEach(r => { if (r.dist !== null && r.dur !== null) pts.push({ date: d, pace: r.dur / r.dist, dist: r.dist }) }));
+      const head = `<h3 class="ti-h">Running at a glance <span class="muted small">last 7 days to ${esc(end)}</span></h3>`;
+      const note = `<p class="small muted" style="margin:0 0 8px">Only runs are counted here (not walks or cycling). Pace is worked out only from runs that have both a distance and a time. A blank is never counted as 0.</p>`;
+      const latest = rnLatestHtml();
+      if (wks.every(w => !w.n)) return `${head}${note}<div class="mg-card"><div class="coach-empty">No runs logged in the last 8 weeks. Log a run in the Running log and the summary and charts appear here.</div></div>${latest ? `<div class="mg-grid" style="margin-top:14px">${latest}</div>` : ""}<p class="small muted" style="margin:14px 0 0">The full report and the duration chart are below.</p>`;
+      const weekCard = `<div class="mg-card"><h4>Distance per week</h4><p class="cap">Kilometres in each 7-day stretch; the last one ends today. “n/r” = runs logged without a distance. Empty = no runs logged.</p>${rnWeekChart(wks)}</div>`;
+      const paceCard = `<div class="mg-card"><h4>Pace, run by run</h4><p class="cap">Minutes per km for each run with distance and time, last 12 weeks. Higher on the chart = faster.</p>${rnPaceChart(pts)}</div>`;
+      const mixCard = `<div class="mg-card"><h4>Easy or hard, last 4 weeks</h4><p class="cap">How your runs were split.</p>${rnMixHtml(rep)}</div>`;
+      const readCard = `<div class="mg-card"><h4>Checks on your running</h4><p class="cap">Each is worked out from your own logs. A dot is something to look at, not a diagnosis.</p>${rnReadingsHtml(rep)}</div>`;
+      return `${head}${note}${rnCardsHtml(rep)}<div class="mg-grid">${weekCard}${paceCard}${mixCard}${readCard}${latest}</div><p class="small muted" style="margin:14px 0 0">The full report and the duration chart are below.</p>`;
+    }
+    function rnRender() {
+      const mount = $("runSummary"); if (!mount) return;
+      let rep; try { rep = runReport(today()) } catch (_) { return }
+      try { mount.innerHTML = rnSummaryHtml(rep) } catch (err) { try { console.error("Running summary failed:", err) } catch (_) { } mount.innerHTML = "" }
+      try { const box = $("runReportBox"); if (box) box.innerHTML = runHtml(rep) } catch (_) { }
+    }
+
     /* ============================ SESSION LOGGING (set-by-set cards) ============================ */
     function lastEntryBefore(name, date) {
       const ds = Object.keys(state.workouts).filter(d => d < date).sort().reverse();
@@ -5634,6 +5739,7 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       const runs = Object.entries(state.runs).sort((a, b) => a[0].localeCompare(b[0])).flatMap(([d, a]) => a.filter(x => x.completed).map(x => ({ date: d, duration: +x.duration || 0, distance: +x.distance || 0 })));
       drawChart($("runChart"), { title: "Conditioning duration (min)", series: [{ name: "min", kind: "bars", pts: runs.filter(r => r.duration > 0).map(r => ({ x: r.date, y: r.duration })), color: CH.line2, fill: "rgba(181,123,255,.6)" }] });
       $("runHistory").textContent = `${runs.length} sessions · ${runs.reduce((a, x) => a + x.duration, 0)} minutes · ${runs.some(x => x.distance) ? runs.reduce((a, x) => a + x.distance, 0).toFixed(1) + " km recorded" : "distance not consistently recorded"}`;
+      try { rnRender() } catch (err) { try { console.error("Running display failed:", err) } catch (_) { } }
     }
 
     /* ============================ BODYWEIGHT + NUTRITION ============================ */
