@@ -2887,6 +2887,29 @@ details.ti-fold[open]>summary{margin-bottom:8px}
 .rc-c{height:26px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:650;color:#fff;min-width:0}
 .rc-c.no{background:transparent;color:#555;font-weight:400;box-shadow:inset 0 0 0 1px #23232b}
 @media(max-width:480px){.rc-grid{grid-template-columns:minmax(60px,auto) repeat(7,minmax(0,1fr));gap:2px}.rc-l{font-size:11px;padding-right:2px}.rc-c{height:24px;font-size:10px}}
+/* ===== Phase 5 display upgrade: Analytics and Progress (layout and colour only) ===== */
+.an-days{display:flex;gap:6px;height:170px;align-items:stretch}
+.an-day{flex:1 1 0;min-width:0;display:grid;grid-template-rows:1fr 16px 26px;justify-items:center;align-items:end}
+.an-day .pair{display:flex;gap:3px;align-items:flex-end;justify-content:center;height:100%;width:100%}
+.an-day .pair i{display:block;width:42%;max-width:14px;border-radius:4px 4px 1px 1px}
+.an-day .pair .p{background:#3d3d4a}
+.an-day .pair .a{background:var(--accent)}
+.an-day .v{font-size:11px;font-weight:650;white-space:nowrap}
+.an-day .v small{color:var(--muted);font-weight:400}
+.an-day .d{font-size:10px;line-height:1.25;color:var(--muted);text-align:center}
+.mg-sub{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 2px}
+.mg-sub:first-of-type{margin-top:2px}
+.an-bal{margin:10px 0}
+.an-bl{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:5px}
+.an-bar2{display:flex;gap:2px;height:12px;border-radius:99px;overflow:hidden;background:#1a1a20}
+.an-bar2 .x{background:var(--accent);display:block;min-width:3px}
+.an-bar2 .y{background:#8d8d99;display:block;min-width:3px}
+.mg-col .n.sm{font-size:10px}
+.pr-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;font-size:12px;margin:12px 0}
+.pr-strip span{background:#0b0b0e;border:1px solid var(--line);border-radius:12px;padding:10px 12px;line-height:1.3;color:var(--muted)}
+.pr-strip b{display:block;font-size:24px;letter-spacing:-.03em;margin:0 0 2px;color:var(--text)}
+#strengthBox .pg-snap{margin:12px 0 4px}
+@media(max-width:480px){.an-days{height:150px}.pr-strip{grid-template-columns:repeat(2,1fr)}.pr-strip b{font-size:21px}}
 </style>
 </head>
 
@@ -3179,6 +3202,8 @@ details.ti-fold[open]>summary{margin-bottom:8px}
           <div class="sub">Select the week used for planned and actual comparisons.</div>
         </div><input type="date" id="analysisDate" style="max-width:170px">
       </div>
+      <div id="anSummary"></div>
+      <details class="ti-fold" style="margin-top:16px"><summary>Show all the numbers and the detailed panels</summary>
       <div class="statgrid" id="analysisStats" style="margin:14px 0"></div>
       <div class="grid two">
         <div class="panel">
@@ -3206,6 +3231,7 @@ details.ti-fold[open]>summary{margin-bottom:8px}
           <div id="recoveryAnalysis"></div>
         </div>
       </div>
+      </details>
     </section>
 
     <section id="progress" class="view">
@@ -3223,14 +3249,16 @@ details.ti-fold[open]>summary{margin-bottom:8px}
         <div id="progressLevel" style="margin:12px 0 2px"></div>
         <div id="progressPR"></div>
         <div><canvas id="progressChart" class="chart" data-h="260"></canvas></div>
-        <h3 style="margin:16px 0 4px">Recent sessions</h3>
-        <div id="progressCaption"></div>
+        <details class="ti-fold" style="margin-top:14px"><summary>Show recent sessions</summary>
+        <div id="progressCaption"></div></details>
       </div>
       <div class="panel" id="strengthBox" style="margin-top:14px"></div>
       <div style="margin-top:14px">
         <div class="panel">
           <h2>Weekly training history</h2>
-          <div id="weeklyHistory"></div>
+          <div id="pgWeeks"></div>
+          <details class="ti-fold" style="margin-top:12px"><summary>Show the week-by-week list (last 12 weeks)</summary>
+          <div id="weeklyHistory"></div></details>
         </div>
       </div>
     </section>
@@ -5215,6 +5243,87 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       const dm = $("rcMore"); if (dm) dm.addEventListener("toggle", () => { rcMoreOpen = dm.open });
     }
 
+    /* ================= Phase 5 (display upgrade): Analytics (weekly analysis) and Progress =================
+       Reads only numbers the page already works out (your logged and planned sets, calculateMuscles(), recoveryReport(),
+       strengthAnalysis()) and draws them as cards and bars. It saves nothing and changes no calculation. The original panels and
+       tables are still there, unchanged, in fold-outs. If a card fails to draw, the original panels are still shown. */
+    let pgMoreOpen = false;
+    function anBar(n, mx, cls) { return `<i class="${cls}" style="height:${n ? Math.max(4, n / mx * 100) : 0}%"></i>` }
+    function anSummaryHtml() {
+      const date = $("analysisDate").value || selectedDate, ds = weekDates(date), actual = weekEntries(date), s = n => n === 1 ? "" : "s";
+      const planDay = ds.map(d => routineFor(d).reduce((a, e) => a + (+e.sets || 0), 0)), doneDay = ds.map(d => (state.workouts[d] || []).filter(e => e.completed).reduce((a, e) => a + (+e.sets || 0), 0));
+      const plannedSets = planDay.reduce((a, b) => a + b, 0), actualSets = doneDay.reduce((a, b) => a + b, 0);
+      const sessions = ds.filter(d => (state.workouts[d] || []).some(e => e.completed)).length, plannedDays = ds.filter(d => routineFor(d).length).length;
+      const runs = ds.flatMap(d => (state.runs[d] || []).filter(r => r.completed)), totalRun = runs.reduce((a, r) => a + (+r.duration || 0), 0), dist = runs.reduce((a, r) => a + (+r.distance || 0), 0);
+      const rirs = actual.filter(e => e.rir !== "" && e.rir != null).map(e => +e.rir).filter(Number.isFinite), rirAvg = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null;
+      const rep = recoveryReport(date), [rHead, rTone] = rep && rep.overall ? (MG_FATIGUE[rep.overall.status] || [String(rep.overall.status), "na"]) : ["Not enough data yet", "na"];
+      const pct = plannedSets ? Math.round(actualSets / plannedSets * 100) : null;
+      const cards = `<div class="ti-cards">
+    ${tiCard("info", "▮", "Sets done", plannedSets ? `${actualSets} of ${plannedSets} sets` : `${actualSets} set${s(actualSets)}`, plannedSets ? `${pct}% of this week's plan` : "nothing planned this week")}
+    ${tiCard("info", "✓", "Lifting sessions", `${sessions} of 6 sessions`, plannedDays ? `${plannedDays} lifting day${s(plannedDays)} planned` : "no lifting days planned")}
+    ${tiCard(rirAvg == null ? "na" : "info", "◎", "Effort", rirAvg == null ? "Not recorded" : `${rirAvg.toFixed(1)} reps left`, rirAvg == null ? "no reps-in-reserve logged this week" : `average (RIR) over ${rirs.length} exercise${s(rirs.length)}`)}
+    ${tiCard(runs.length ? "info" : "na", "➜", "Running", runs.length ? `${runs.length} session${s(runs.length)}` : "No runs", runs.length ? `${totalRun} min · ${dist ? dist.toFixed(1) + " km" : "distance not recorded"}` : "nothing completed this week")}
+    ${tiCard(rTone, "♥", "Recovery", rHead, "from your check-ins")}</div>`;
+      /* chart: planned vs done sets for each day */
+      const dmx = Math.max(...planDay, ...doneDay, 1);
+      const days = `<div class="mg-card"><h4>Planned vs done, day by day</h4><p class="cap">Sets in your routine (grey) next to sets you completed (blue).</p>
+    ${plannedSets || actualSets ? `<div class="an-days" role="img" aria-label="Sets per day, planned then done: ${ds.map((d, i) => d + " " + planDay[i] + " planned, " + doneDay[i] + " done").join("; ")}">${ds.map((d, i) => { const x = new Date(d + "T12:00:00"); return `<div class="an-day"><div class="pair">${anBar(planDay[i], dmx, "p")}${anBar(doneDay[i], dmx, "a")}</div><span class="v">${planDay[i] || doneDay[i] ? `${doneDay[i]}<small>/${planDay[i]}</small>` : "–"}</span><span class="d">${esc(x.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 3))}<br>${x.getDate()}</span></div>` }).join("")}</div>
+    <div class="mg-legend" style="margin-top:6px"><span><i class="mg-sw" style="background:#3d3d4a"></i>Planned</span><span><i class="mg-sw now"></i>Done</span></div>` : `<div class="coach-empty">No planned or completed sets this week.</div>`}</div>`;
+      /* chart: muscle scores */
+      const data = calculateMuscles(date, false), all = MUSCLES.map(m => ({ id: m[0], name: m[1], ...data[m[0]] })), trained = all.filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+      const mrow = x => `<button type="button" class="mg-row" data-ansel="${x.id}" title="Open ${esc(x.name)} on the muscle map"><span class="mg-nm">${esc(x.name)}</span><span class="mg-track"><i class="mg-fill" style="width:${Math.max(2, x.score)}%;background:var(--lv${BAND_INDEX[scoreBand(x.score)]})"></i></span><span class="mg-val"><b>${x.score}</b><span class="muted"> · ${mgF1(x.total)} sets</span></span></button>`;
+      const top = trained.slice(0, trained.length > 6 ? 5 : trained.length), low = trained.length > 6 ? trained.slice(-3).reverse() : [];
+      const mus = `<div class="mg-card"><h4>Muscle scores this week</h4><p class="cap">Out of 100, from the sets you logged. Tap a muscle to open it on the map.</p>
+    ${trained.length ? `<div class="mg-sub">${low.length ? "Best covered" : "Trained this week"}</div>${top.map(mrow).join("")}${low.length ? `<div class="mg-sub">Needs the most work</div>${low.map(mrow).join("")}` : ""}<p class="small muted" style="margin:8px 0 0">${all.length - trained.length} of ${all.length} muscles had no sets this week.</p>` : `<div class="coach-empty">No sets logged this week yet.</div>`}</div>`;
+      /* chart: training balance (programmed sets) */
+      const planned = ds.flatMap(d => routineFor(d).map(e => ({ ...e, date: d }))), bsum = k => planned.filter(e => balanceTags(e.name)[k]).reduce((a, e) => a + (+e.sets || 0), 0);
+      const pairs = [["Push", "Pull", bsum("push"), bsum("pull")], ["Quadriceps", "Hamstrings", bsum("quad"), bsum("ham")], ["Knee-dominant", "Hip-dominant", bsum("knee"), bsum("hip")]];
+      const bal = `<div class="mg-card"><h4>Training balance</h4><p class="cap">Programmed sets in your routine this week. The two sides do not have to be equal; this only shows overlap.</p>
+    ${pairs.map(p => `<div class="an-bal"><div class="an-bl"><span>${p[0]} <b>${p[2]}</b></span><span><b>${p[3]}</b> ${p[1]}</span></div><span class="an-bar2" role="img" aria-label="${p[0]} ${p[2]} sets, ${p[1]} ${p[3]} sets">${p[2] + p[3] ? `<i class="x" style="flex:${p[2]}"></i><i class="y" style="flex:${p[3]}"></i>` : ""}</span></div>`).join("")}</div>`;
+      return `<h3 class="ti-h">This week in short <span class="muted small">week of ${esc(ds[0])}</span></h3>${cards}<div class="mg-grid">${days}${mus}${bal}</div><p class="small muted" style="margin:14px 0 0">The original panels with every number are in the section below.</p>`;
+    }
+    function anRender() {
+      const box = $("anSummary"); if (!box) return;
+      try {
+        box.innerHTML = anSummaryHtml();
+        box.querySelectorAll("[data-ansel]").forEach(b => b.onclick = () => { selectMuscle(b.dataset.ansel); const t = document.querySelector('.tabs button[data-tab="map"]'); if (t) t.click() });
+      } catch (err) { try { console.error("Analytics summary failed:", err) } catch (_) { } box.innerHTML = "" }
+    }
+    /* Progress: snapshot cards on top of the strength analysis, and weekly charts above the weekly list */
+    function pgDecorate(name) {
+      const box = $("strengthBox");
+      if (box) {
+        try {
+          const A = strengthAnalysis(name);
+          if (!A.insufficient && box.children.length > 1) {
+            const L = A.latest, K = STR_KIND[L.kind], pctS = p => (p >= 0 ? "+" : "−") + Math.abs(p * 100).toFixed(1) + "%", n = x => x === 1 ? "" : "s";
+            const trend = !A.prev ? tiCard("na", "→", "Trend", "Not enough sessions yet", "needs two comparable sessions")
+              : A.verdict === "up" ? tiCard("ok", "↗", "Trend", "Improving " + pctS(A.pct), `${strFmt(A.prev.value)} → ${strFmt(L.value)} ${K.unit}`)
+                : A.verdict === "down" ? tiCard("warn", "↘", "Trend", "Down " + pctS(A.pct), `${strFmt(A.prev.value)} → ${strFmt(L.value)} ${K.unit}`)
+                  : tiCard("info", "→", "Trend", "About the same", `${pctS(A.pct)} since the last comparable session`);
+            const latest = tiCard("info", "◉", K.label.charAt(0).toUpperCase() + K.label.slice(1), `${strFmt(L.value)} ${K.unit}`, `best so far ${strFmt(A.best.value)} ${K.unit}`);
+            const rec = A.latestPRs.length ? tiCard("ok", "★", "Records", "New record", `${A.latestPRs.length} in the latest session`) : tiCard("na", "★", "Records", "No new record", A.prs.length ? `${A.prs.length} earlier record${n(A.prs.length)}` : "the first session is the baseline");
+            const fa = A.fatigue, enough = A.comp.length >= A.plN;
+            const warn = A.repeatedDecline ? tiCard("bad", "!", "Warning signs", "Repeated decline", `${A.declines} sessions in a row lower`) : A.plateau ? tiCard("warn", "!", "Warning signs", "Possible plateau", `last ${A.plN} sessions barely changed`) : fa && fa.status === "possible" ? tiCard("warn", "!", "Warning signs", "Drop may be fatigue", "see the full analysis") : !enough ? tiCard("na", "!", "Warning signs", "Not enough data", `needs ${A.plN} comparable sessions`) : tiCard("ok", "✓", "Warning signs", "None", "no plateau, decline or fatigue drop");
+            const snap = document.createElement("div"); snap.className = "pg-snap"; snap.innerHTML = `<div class="ti-cards">${trend}${latest}${rec}${warn}</div>`;
+            const det = document.createElement("details"); det.className = "ti-fold"; det.id = "pgMore"; det.open = pgMoreOpen;
+            det.innerHTML = "<summary>Show the full strength analysis (every number, formula and record)</summary>";
+            [...box.children].slice(1).forEach(k => det.appendChild(k));
+            box.appendChild(snap); box.appendChild(det); det.addEventListener("toggle", () => { pgMoreOpen = det.open });
+          }
+        } catch (err) { try { console.error("Progress snapshot failed:", err) } catch (_) { } }
+      }
+      const wb = $("pgWeeks"); if (!wb) return;
+      try {
+        const weeks = {}; Object.entries(state.workouts).forEach(([d, a]) => { const w = weekStart(d); weeks[w] = weeks[w] || { sets: 0, vol: 0, any: false }; a.filter(e => e.completed).forEach(e => { weeks[w].any = true; weeks[w].sets += (+e.sets || 0); weeks[w].vol += entryVolume(e, d) }) });
+        const cur = weekStart(today()), ks = Array.from({ length: 8 }, (_, i) => addDays(cur, -7 * (7 - i))), sets = ks.map(k => weeks[k] && weeks[k].any ? weeks[k].sets : 0), vols = ks.map(k => weeks[k] ? weeks[k].vol : 0);
+        const kf = v => v >= 10000 ? Math.round(v / 1000) + "k" : v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(Math.round(v));
+        const cols = (arr, fmt, label) => { const mx = Math.max(...arr, 1); return `<div class="mg-cols" role="img" aria-label="${label}: ${ks.map((k, i) => k + " " + arr[i]).join(", ")}">${ks.map((k, i) => { const dt = mgDate(k); return `<div class="mg-col${k === cur ? " cur" : ""}"><span class="n sm">${arr[i] ? fmt(arr[i]) : ""}</span><i class="bar" style="height:${arr[i] ? Math.max(3, arr[i] / mx * 100) : 0}%"></i><span class="d">${dt.d}<br>${esc(dt.m)}</span></div>` }).join("")}</div>` };
+        wb.innerHTML = `<div class="mg-grid"><div class="mg-card"><h4>Sets per week</h4><p class="cap">Completed sets, last 8 weeks. A week with nothing logged shows no bar.</p>${sets.some(v => v > 0) ? cols(sets, String, "Sets per week") : `<div class="coach-empty">No completed sets in the last 8 weeks.</div>`}</div>
+    ${vols.some(v => v > 0) ? `<div class="mg-card"><h4>Volume load per week</h4><p class="cap">Weight × reps added up, in kg, last 8 weeks.</p>${cols(vols, kf, "Volume load per week")}</div>` : ""}</div>`;
+      } catch (err) { try { console.error("Weekly charts failed:", err) } catch (_) { } wb.innerHTML = "" }
+    }
+
     /* ============================ SESSION LOGGING (set-by-set cards) ============================ */
     function lastEntryBefore(name, date) {
       const ds = Object.keys(state.workouts).filter(d => d < date).sort().reverse();
@@ -5521,6 +5630,7 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       $("weeklyHistory").innerHTML = Object.entries(weeks).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([w, o]) => `<div class="between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>${w}</span><span><b>${o.sets}</b> sets${o.vol ? ` · ${o.vol.toLocaleString()} kg` : ""}</span></div>`).join("") || "<span class='muted small'>No history yet.</span>";
       if (Object.values(state.workouts).flat().some(e => e.completed && isAssistLift(e.name))) $("weeklyHistory").insertAdjacentHTML("beforeend", "<div class='muted small' style='margin-top:6px'>Assisted lifts count as bodyweight − assistance (the bodyweight used is shown on each assisted lift).</div>");
       if (Object.values(state.workouts).flat().some(e => e.completed && dropRows(e).length)) $("weeklyHistory").insertAdjacentHTML("beforeend", "<div class='muted small' style='margin-top:6px'>Drop sets (rows typed Drop set) count as one set together with the set above them; their kg × reps is not added to these totals.</div>");
+      try { pgDecorate(name) } catch (err) { try { console.error("Progress display failed:", err) } catch (_) { } }
       const runs = Object.entries(state.runs).sort((a, b) => a[0].localeCompare(b[0])).flatMap(([d, a]) => a.filter(x => x.completed).map(x => ({ date: d, duration: +x.duration || 0, distance: +x.distance || 0 })));
       drawChart($("runChart"), { title: "Conditioning duration (min)", series: [{ name: "min", kind: "bars", pts: runs.filter(r => r.duration > 0).map(r => ({ x: r.date, y: r.duration })), color: CH.line2, fill: "rgba(181,123,255,.6)" }] });
       $("runHistory").textContent = `${runs.length} sessions · ${runs.reduce((a, x) => a + x.duration, 0)} minutes · ${runs.some(x => x.distance) ? runs.reduce((a, x) => a + x.distance, 0).toFixed(1) + " km recorded" : "distance not consistently recorded"}`;
@@ -6179,6 +6289,7 @@ details.ti-fold[open]>summary{margin-bottom:8px}
       $("balance").innerHTML = pairs.map(p => `<p><b>${p[0]}</b><br><span class="small muted">${p[1]} vs ${p[2]} programmed sets</span></p>`).join("") + "<p class='small muted'>Different muscle groups and movement patterns do not require equal set counts. Interpret these as overlap checks, not automatic imbalances.</p>";
       /* Phase 7: this panel now shows the same recovery report as Routine & Logs and Training Intelligence (one engine), in short form. */
       $("recoveryAnalysis").innerHTML = recHtml(recoveryReport(date), "compact");
+      anRender();
     }
     /* Risk clean-up: which Balance-panel group an exercise belongs to. Exercises in the exercise table are grouped by their MAIN (primary)
        muscles, not by words in their name (the old name search put Back extension under push, Leg press under push, Barbell curl under hip-dominant, etc.).
