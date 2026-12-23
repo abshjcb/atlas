@@ -2840,6 +2840,42 @@ details.notice.mg-about>summary{cursor:pointer;font-weight:650}
   .mg-flist li>span:first-child{min-width:0;flex:1 0 100%}
   button.mg-row{grid-template-columns:minmax(70px,32%) minmax(0,1fr) auto;gap:8px}
 }
+/* ===== Phase 3 display upgrade: Training Intelligence summary (layout and colour only) ===== */
+.ti-h{margin:16px 0 8px;font-size:17px}
+.ti-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:8px 0 14px}
+.ti-card{--t:#8d8d99;display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--t) 7%,#0b0b0e);border:1px solid color-mix(in srgb,var(--t) 40%,var(--line));border-radius:14px;padding:13px 14px;min-width:0}
+.ti-card.t-ok{--t:#46d19a}.ti-card.t-watch{--t:#ffc933}.ti-card.t-warn{--t:#ff9b3a}.ti-card.t-bad{--t:#ff4d5e}.ti-card.t-info{--t:var(--accent)}
+.ti-ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:700;color:var(--t);background:color-mix(in srgb,var(--t) 16%,transparent);border:1px solid color-mix(in srgb,var(--t) 50%,transparent)}
+.ti-tx{min-width:0}
+.ti-lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ti-head{font-size:17px;font-weight:700;line-height:1.25;margin-top:2px;overflow-wrap:anywhere}
+.ti-sub{font-size:12px;color:#b9b9c4;margin-top:3px;line-height:1.35;overflow-wrap:anywhere}
+.ti-next{margin-bottom:14px}
+.ti-rec{padding:9px 0;border-top:1px solid var(--line)}
+.ti-rec:first-of-type{border-top:0;padding-top:2px}
+.ti-rec-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ti-rec-a{font-size:13px;color:#c9c9d3;margin-top:3px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+button.ti-link{margin-top:6px;border:0;background:transparent;color:var(--accent);padding:6px 0;font-size:13px;font-weight:600;cursor:pointer}
+.ti-charts{margin-bottom:6px}
+.ti-lrow{cursor:default}
+.mg-row.ti-lrow{display:grid;grid-template-columns:minmax(78px,34%) minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 4px}
+.ti-div{position:relative;display:block;height:10px;background:#1a1a20;border-radius:99px;overflow:hidden}
+.ti-mid{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#3a3a46;z-index:1}
+.ti-fill{position:absolute;top:0;bottom:0;border-radius:99px}
+.ti-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ti-dotrow{--t:#8d8d99;display:flex;align-items:center;gap:10px;font-size:13px;padding:5px 0;border-top:1px solid #16161c}
+.ti-dotrow:first-child{border-top:0}
+.ti-dotrow.t-ok{--t:#46d19a}.ti-dotrow.t-watch{--t:#ffc933}.ti-dotrow.t-warn{--t:#ff9b3a}.ti-dotrow.t-bad{--t:#ff4d5e}
+.ti-dotrow .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.ti-dotrow .st{color:var(--t);font-weight:650;font-size:12px;white-space:nowrap}
+.ti-dotrow .mg-dot{width:10px;height:10px}
+.ti-pips{display:inline-flex;gap:3px}
+.ti-pips i{display:block;width:16px;height:7px;border-radius:99px;background:#2a2a33}
+.ti-pips i.on{background:var(--t)}
+details.ti-fold{margin-top:4px}
+details.ti-fold>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;padding:8px 0}
+details.ti-fold[open]>summary{margin-bottom:8px}
+@media(max-width:480px){.ti-head{font-size:16px}.ti-card{padding:12px}}
 </style>
 </head>
 
@@ -2926,39 +2962,40 @@ details.notice.mg-about>summary{cursor:pointer;font-weight:650}
             id="refreshCoach" class="primary">Reanalyse selected week</button>
         </div>
       </div>
+      <div id="tiSummary"></div>
       <div class="notice coach-intro">Recommendations are estimates from your records, not direct measurements of muscle
         activation or growth. Missing records remain unknown. The coach may recommend maintaining your programme; it
         will not silently change routines or completed workouts.</div>
       <div class="panel">
         <h2>Overall training assessment</h2>
-        <div id="coachAssessment" class="coach-kpis"></div>
-        <div id="coachAssessmentNote" class="small muted" style="margin-top:9px"></div>
+        <details class="ti-fold"><summary>Show all assessment numbers</summary><div id="coachAssessment" class="coach-kpis"></div>
+        <div id="coachAssessmentNote" class="small muted" style="margin-top:9px"></div></details>
       </div>
       <div class="coach-columns" style="margin-top:14px">
         <div class="panel">
           <div class="between">
             <h2>Muscle optimization</h2><span class="coach-tag">Estimated effective sets</span>
           </div>
-          <div id="coachMuscleSummary"></div>
+          <details class="ti-fold"><summary>Show the full muscle table (32 muscles)</summary><div id="coachMuscleSummary"></div></details>
         </div>
         <div class="panel">
           <h2>Fatigue & recovery</h2>
-          <div id="coachRecovery"></div>
+          <details class="ti-fold"><summary>Show indicators, patterns and suggestions</summary><div id="coachRecovery"></div></details>
         </div>
         <div class="panel">
           <h2>Running & resistance interaction</h2>
-          <div id="coachRunning"></div>
+          <details class="ti-fold"><summary>Show running details</summary><div id="coachRunning"></div></details>
         </div>
         <div class="panel">
           <h2>Weekly programme review</h2>
-          <div id="coachProgramme"></div>
+          <details class="ti-fold"><summary>Show the programme review</summary><div id="coachProgramme"></div></details>
         </div>
       </div>
       <div class="panel" style="margin-top:14px">
         <div class="between">
           <h2>Exercise recommendations</h2><span class="coach-tag">Substitution finder</span>
         </div>
-        <div class="coach-form" style="margin-top:10px">
+        <details class="ti-fold" style="margin-top:6px"><summary>Open the replacement-exercise finder</summary><div class="coach-form" style="margin-top:10px">
           <div class="field"><label>Target muscle</label><select id="coachTargetMuscle"></select></div>
           <div class="field"><label>Reason for change</label><select id="coachReason">
               <option>Equipment unavailable</option>
@@ -2982,17 +3019,18 @@ details.notice.mg-about>summary{cursor:pointer;font-weight:650}
         <div id="coachAlternatives" style="margin-top:8px">
           <div class="coach-empty">Choose a target muscle and comparison exercise to generate alternatives.</div>
         </div>
+      </details>
       </div>
       <div class="panel" style="margin-top:14px">
         <h2>Progression recommendations</h2>
-        <div id="coachProgression"></div>
+        <details class="ti-fold"><summary>Show progression advice for each lift</summary><div id="coachProgression"></div></details>
       </div>
       <div class="panel" style="margin-top:14px">
         <div class="between">
           <h2>Weekly coaching report</h2><span class="small muted" id="coachWeekLabel"></span><button
             id="saveCoachSnapshot">Save analysis snapshot</button>
         </div>
-        <div id="coachWeeklyReport"></div>
+        <details class="ti-fold"><summary>Show the full weekly report (11 parts)</summary><div id="coachWeeklyReport"></div></details>
       </div>
       <div class="panel" style="margin-top:14px">
         <div class="between">
@@ -5035,6 +5073,81 @@ details.notice.mg-about>summary{cursor:pointer;font-weight:650}
         box.innerHTML = mgGlanceHtml(logged, lev);
         box.querySelectorAll("[data-mgsel]").forEach(b => b.onclick = () => { selectMuscle(b.dataset.mgsel); try { $("mapFigure").scrollIntoView({ behavior: "smooth", block: "start" }) } catch (e) { } });
       } catch (err) { try { console.error("Glance panel failed:", err) } catch (_) { } box.innerHTML = "" }
+    }
+
+    /* ================= Phase 3 (display upgrade): Training Intelligence summary =================
+       Everything in this block only READS what buildCoachModel(), makeCoachRecommendations(), wrConfidence() and the recovery report
+       already produce and draws it as short cards and bars. It saves nothing, changes no calculation and no recommendation, and never
+       accepts or rejects anything. If it fails to draw, the full analysis below it is still there. */
+    const TI_REC_TONE = { elevated: "bad", watch: "watch", clear: "ok", insufficient: "na", none: "na" };
+    const TI_LEVEL_TONE = { High: "ok", Moderate: "watch", Low: "warn", Insufficient: "na" };
+    const TI_LEVEL_PIPS = { High: 3, Moderate: 2, Low: 1, Insufficient: 0 };
+    function tiCard(tone, glyph, label, head, sub) {
+      return `<div class="ti-card t-${tone}"><div class="ti-ic" aria-hidden="true">${glyph}</div><div class="ti-tx"><div class="ti-lab">${esc(label)}</div><div class="ti-head">${esc(head)}</div><div class="ti-sub">${esc(sub)}</div></div></div>`;
+    }
+    function tiNames(list, max) { return list.length <= max ? list.join(", ") : list.slice(0, max).join(", ") + " +" + (list.length - max) + " more" }
+    /* each lift's change between its last two comparable sessions; the trend word comes from the engine, only the % is recomputed for the bar */
+    function tiLiftRows(model) {
+      const names = [...new Set(model.allRawEntries.map(e => e.name))];
+      return names.map((n, i) => {
+        const p = model.performances[i]; if (!p || p.trend === "unknown" || !p.rows || p.rows.length < 2) return null;
+        const va = perfValue(p.rows[p.rows.length - 2]), vb = perfValue(p.rows[p.rows.length - 1]);
+        return va > 0 && Number.isFinite(vb) ? { name: n, trend: p.trend, pct: (vb - va) / va * 100 } : null;
+      }).filter(Boolean);
+    }
+    function tiSummaryHtml(model) {
+      const f1 = mgF1, start = model.week.start;
+      const lifts = tiLiftRows(model), up = lifts.filter(x => x.trend === "improving").map(x => x.name), down = lifts.filter(x => x.trend === "declining").map(x => x.name);
+      const stat = { ok: [], low: [], high: [], none: [] };
+      MUSCLES.forEach(m => { const s = model.muscle[m[0]] && model.muscle[m[0]].status; (s === "Potentially appropriate" ? stat.ok : s === "Potentially insufficient" ? stat.low : s === "Potentially excessive workload" ? stat.high : stat.none).push(m[1]) });
+      const [fHead, fTone] = mgFatigueState(model), chk = model.rec && model.rec.checkins ? model.rec.checkins[0] : 0;
+      let conf = null, confLabel = "Not available"; try { confLabel = wrKpi(model); conf = model.wrConf || null } catch (err) { }
+      const runs = model.running && model.running.runs ? model.running.runs.length : 0;
+      /* 1 · five short cards */
+      const cStrength = down.length && !up.length ? tiCard("warn", "↘", "Strength", `${down.length} lift${down.length === 1 ? "" : "s"} declining`, tiNames(down, 2))
+        : up.length ? tiCard(down.length ? "watch" : "ok", "↗", "Strength", `${up.length} lift${up.length === 1 ? "" : "s"} improving`, down.length ? `${down.length} declining: ${tiNames(down, 2)}` : tiNames(up, 2))
+          : tiCard("na", "↗", "Strength", "Not enough comparisons yet", "Needs two comparable sessions of a lift");
+      const cConsist = tiCard("info", "✓", "Training this week", `${model.loggedSessions} of 6 sessions`, runs ? `plus ${runs} run${runs === 1 ? "" : "s"}, ${model.running.duration} min` : "no runs logged");
+      const cRecov = tiCard(fTone, "♥", "Recovery", fHead, `from ${chk} check-in${chk === 1 ? "" : "s"} in the last 7 days`);
+      const known = stat.ok.length + stat.low.length + stat.high.length;
+      const cMuscle = !known ? tiCard("na", "◉", "Muscles", "Not enough data yet", `${stat.none.length} muscles need more logged sets`)
+        : tiCard(stat.high.length ? "warn" : stat.low.length ? "watch" : "ok", "◉", "Muscles", `${stat.ok.length} on track`, `${stat.low.length} low · ${stat.high.length} heavy · ${stat.none.length} not enough data`);
+      const cConf = tiCard(TI_LEVEL_TONE[conf ? conf.level : "Insufficient"] || "na", "i", "How much to trust this", confLabel === "Insufficient data" ? confLabel : confLabel + " confidence", conf ? `from ${conf.nWorkoutDays} workout day${conf.nWorkoutDays === 1 ? "" : "s"} in the last ${conf.window.weeks} weeks` : "");
+      /* 2 · what to do next: the first suggestions still waiting for a decision (same list as "Recommendations & decisions") */
+      let recs = []; try { recs = makeCoachRecommendations(model).filter(x => !x.hidden && x.status === "pending") } catch (err) { recs = [] }
+      const next = recs.length ? recs.slice(0, 3).map(x => `<div class="ti-rec"><div class="ti-rec-h"><b>${esc(x.title)}</b><span class="mg-chg">${esc(x.confidence)} confidence</span></div><div class="ti-rec-a">${esc(x.action)}</div></div>`).join("") + `<button type="button" class="ti-link" data-tigo="coachRecommendations">See all ${recs.length} and decide →</button>` : `<p class="small muted" style="margin:4px 0 0">Nothing is waiting for your decision.</p>`;
+      /* 3 · charts */
+      const rows = lifts.slice().sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, 8), lmx = Math.max(5, ...rows.map(x => Math.abs(x.pct)));
+      const col = t => t === "improving" ? "var(--lv2)" : t === "declining" ? "var(--lv0)" : "#6d6d7a";
+      const cLift = `<div class="mg-card"><h4>Lift changes</h4><p class="cap">Estimated strength, last two comparable sessions of each lift. A change counts as real from ±${strConst("strChangePct")}%.</p>
+    ${rows.length ? rows.map(x => `<div class="mg-row ti-lrow"><span class="mg-nm">${esc(x.name)}</span><span class="ti-div"><i class="ti-mid"></i><i class="ti-fill" style="${x.pct >= 0 ? "left" : "right"}:50%;width:${Math.max(1.5, Math.abs(x.pct) / lmx * 50)}%;background:${col(x.trend)}"></i></span><span class="mg-val"><b>${x.pct >= 0 ? "+" : "−"}${f1(Math.abs(x.pct))}%</b></span></div>`).join("") : `<div class="coach-empty">No lift has two comparable sessions yet.</div>`}
+    <div class="mg-legend" style="margin-top:8px"><span><i class="mg-sw" style="background:var(--lv2)"></i>Improving</span><span><i class="mg-sw" style="background:#6d6d7a"></i>No real change</span><span><i class="mg-sw" style="background:var(--lv0)"></i>Declining</span></div></div>`;
+      const segs = [["On track", stat.ok, "var(--lv2)"], ["Low", stat.low, "var(--lv1)"], ["Heavy", stat.high, "var(--lv0)"]], noneN = stat.none.length;
+      const cMus = `<div class="mg-card"><h4>Muscle coverage</h4><p class="cap">How this week's sets look for each of the 32 muscles (estimate).</p>
+    ${known ? `<div class="mg-split big" role="img" aria-label="${segs.map(s => s[0] + " " + s[1].length).join(", ")}, not enough data ${noneN}">${segs.map(s => s[1].length ? `<i class="mg-seg" style="flex:${s[1].length};background:${s[2]}"></i>` : "").join("")}${noneN ? `<i class="mg-seg none" style="flex:${noneN}"></i>` : ""}</div>` : `<div class="coach-empty">No muscle has enough logged sets this week yet.</div>`}
+    <div class="mg-legend">${segs.map(s => `<span><i class="mg-sw" style="background:${s[2]}"></i>${s[0]} <b>${s[1].length}</b></span>`).join("")}<span><i class="mg-sw none"></i>Not enough data <b>${noneN}</b></span></div>
+    ${stat.low.length ? `<p class="small" style="margin:8px 0 0"><b>Low:</b> ${esc(tiNames(stat.low, 6))}</p>` : ""}${stat.high.length ? `<p class="small" style="margin:4px 0 0"><b>Heavy:</b> ${esc(tiNames(stat.high, 6))}</p>` : ""}</div>`;
+      const weeks = Array.from({ length: 8 }, (_, i) => addDays(start, -7 * (7 - i))), vals = weeks.map(w => weekEntries(w).reduce((a, e) => a + workingSets(e).length, 0)), mx = Math.max(...vals, 1);
+      const cWeeks = `<div class="mg-card"><h4>Working sets per week</h4><p class="cap">The last 8 weeks up to the week shown. Warm-ups are left out.</p>
+    ${vals.some(v => v > 0) ? `<div class="mg-cols" role="img" aria-label="Working sets per week: ${weeks.map((w, i) => w + " " + vals[i]).join(", ")}">${weeks.map((w, i) => { const dt = mgDate(w); return `<div class="mg-col${w === start ? " cur" : ""}"><span class="n">${vals[i] || ""}</span><i class="bar" style="height:${vals[i] ? Math.max(3, vals[i] / mx * 100) : 0}%"></i><span class="d">${dt.d}<br>${esc(dt.m)}</span></div>` }).join("")}</div>` : `<div class="coach-empty">No working sets logged in the last 8 weeks.</div>`}</div>`;
+      const inds = (model.rec && model.rec.indicators) || [];
+      const cFat = `<div class="mg-card"><h4>Fatigue signals</h4><p class="cap">Six checks over the last 7 days. A dot is a signal to look at, not a diagnosis.</p>
+    ${inds.length ? `<ul class="ti-list">${inds.map(x => `<li class="ti-dotrow t-${TI_REC_TONE[x.status] || "na"}"><i class="mg-dot"></i><span class="nm">${esc(String(x.label).replace(/ \(.*\)$/, ""))}</span><span class="st">${esc(REC_STATE[x.status] || x.status)}</span></li>`).join("")}</ul>` : `<div class="coach-empty">Could not be worked out.</div>`}</div>`;
+      const fac = conf && conf.factors ? conf.factors : [];
+      const cTrust = `<div class="mg-card"><h4>How much to trust this</h4><p class="cap">Five checks on how complete your logs are. Fuller logs make the advice more reliable.</p>
+    ${fac.length ? `<ul class="ti-list">${fac.map(x => `<li class="ti-dotrow t-${TI_LEVEL_TONE[x.level] || "na"}"><span class="nm">${esc(x.name)}</span><span class="ti-pips" role="img" aria-label="${esc(x.level)}">${[1, 2, 3].map(n => `<i class="${n <= (TI_LEVEL_PIPS[x.level] || 0) ? "on" : ""}"></i>`).join("")}</span><span class="st">${esc(x.level === "Insufficient" ? "Not enough" : x.level)}</span></li>`).join("")}</ul>` : `<div class="coach-empty">Could not be worked out.</div>`}</div>`;
+      return `<h3 class="ti-h">This week in short <span class="muted small">week of ${esc(start)}</span></h3>
+  <div class="ti-cards">${cStrength}${cConsist}${cRecov}${cMuscle}${cConf}</div>
+  <div class="mg-card ti-next"><h4>What to do next</h4><p class="cap">Suggestions waiting for your decision. Nothing changes until you accept it.</p>${next}</div>
+  <div class="mg-grid ti-charts">${cLift}${cMus}${cWeeks}${cFat}${cTrust}</div>
+  <h3 class="ti-h" style="margin-top:22px">Full analysis</h3><p class="small muted" style="margin:2px 0 12px">The detailed tables and reports behind the summary. Open a section to read it.</p>`;
+    }
+    function tiRender(model) {
+      const box = $("tiSummary"); if (!box) return;
+      try {
+        box.innerHTML = tiSummaryHtml(model);
+        box.querySelectorAll("[data-tigo]").forEach(b => b.onclick = () => { const t = $(b.dataset.tigo); if (t) { try { t.scrollIntoView({ behavior: "smooth", block: "start" }) } catch (e) { } } });
+      } catch (err) { try { console.error("Training Intelligence summary failed:", err) } catch (_) { } box.innerHTML = "" }
     }
 
     /* ============================ SESSION LOGGING (set-by-set cards) ============================ */
@@ -8011,6 +8124,7 @@ details.notice.mg-about>summary{cursor:pointer;font-weight:650}
       $("coachAssessmentNote").textContent = `Selected week ${weekLabel}. Hypertrophy is not directly measurable from these logs; the label summarizes estimated training inputs only. Strength trend is based on comparable recorded loads/repetitions. Current records: ${model.rirKnown} known RIR entries, ${model.romKnown} ROM entries and ${model.recovery.records} recovery check-ins. ${model.unknownEntries.length ? model.unknownEntries.length + " completed entry/entries use unmapped exercise names (" + model.unknownNames.join(", ") + "); included in exercise performance history but excluded from muscle estimates." : "All completed entries in this week have an exercise-to-muscle mapping."}`;
       $("coachMuscleSummary").innerHTML = renderCoachMuscles(model); document.querySelectorAll("[data-open-muscle]").forEach(b => b.onclick = () => { selectedMuscle = b.dataset.openMuscle; document.querySelector('[data-tab="map"]').click(); }); $("coachRecovery").innerHTML = renderCoachRecovery(model); $("coachRunning").innerHTML = renderCoachRunning(model); $("coachProgramme").innerHTML = renderCoachProgramme(model); $("coachProgression").innerHTML = renderProgressionPanel(model); $("coachWeeklyReport").innerHTML = renderWeeklyReport(model); renderCoachRecommendations(model); renderCoachDraft(); renderCoachHistory();
       $("coachFreshness").textContent = "ANALYSED · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      tiRender(model);
     }
 
     function bind() {
