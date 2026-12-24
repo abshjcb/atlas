@@ -2929,6 +2929,30 @@ details.ti-fold[open]>summary{margin-bottom:8px}
 .rn-p span{display:inline-block}
 .rn-p .rn-e{display:block}
 #running .panel>.ti-fold{margin-top:10px}
+/* ===== short proposal cards (layout only) ===== */
+.coach-card.rx-card{padding:12px}
+.rx-d>summary{list-style:none;cursor:pointer;display:block}
+.rx-d>summary::-webkit-details-marker{display:none}
+.rx-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rx-name{font-size:15px;line-height:1.3;min-width:0}
+.rx-st{font-size:11px;color:var(--muted);border:1px solid #2a2a33;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.rx-st-accepted{color:#43d19e;border-color:#245c48}
+.rx-st-rejected{color:#ff7a7a;border-color:#6a2b2b}
+.rx-st-saved{color:var(--accent)}
+.rx-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.rx-chip{font-size:17px;font-weight:700;border-radius:10px;padding:6px 12px;border:1px solid #33333d;background:#14141a}
+.rx-up{color:#43d19e;border-color:#245c48}
+.rx-down{color:#ff9b3a;border-color:#6b4420}
+.rx-swap{color:var(--accent)}
+.rx-hold{color:var(--text)}
+.rx-watch{color:#ffd166}
+.rx-note{font-size:12px;color:var(--muted)}
+.rx-why{margin-left:auto;font-size:13px;color:var(--accent);padding:8px 2px}
+.rx-why::after{content:" ▾"}
+.rx-d[open] .rx-why::after{content:" ▴"}
+.rx-full{border-top:1px solid #23232b;margin-top:10px;padding-top:10px}
+.coach-card.rx-card .coach-actions{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.coach-card.rx-card .coach-actions button{flex:1 1 0;min-height:40px;min-width:64px}
 </style>
 </head>
 
@@ -7578,12 +7602,68 @@ details.ti-fold[open]>summary{margin-bottom:8px}
     function adpAltsHtml(alts) {
       return (alts || []).length ? `<details class="p4-box"><summary>Alternatives and why they fit (${alts.length})</summary>${alts.map(c => `<p><b>${esc(c.name)}</b></p><ul class="calc-ctx"><li><b>Muscle involvement:</b> ${esc(c.fits.muscle)}</li><li><b>Movement pattern:</b> ${esc(c.fits.pattern)}</li><li><b>Equipment:</b> ${esc(c.fits.equipment)}</li><li><b>Fatigue cost:</b> ${esc(c.fits.fatigue)}</li></ul>`).join("")}</details>` : "";
     }
+    /* ===== short proposal cards (display only): every number below is read from the proposal's own text; nothing is calculated or saved differently ===== */
+    const adpOpenKeys = new Set();
+    document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches("details[data-why]")) { d.open ? adpOpenKeys.add(d.dataset.why) : adpOpenKeys.delete(d.dataset.why) } }, true);
+    function adpShort(r) {
+      const a = String(r.action || ""), t = String(r.title || ""), k = String(r.key).split("|")[0], num = v => adpKg(v);
+      const out = (name, chip, tone, note) => ({ name, chips: [].concat(chip || []), tone: tone || "hold", note: note || "" });
+      let m;
+      if (r.type === "Progression") {
+        const name = r.subject && r.subject.indexOf("|") < 0 ? r.subject : t.split(": ")[0], o = r.outcome, assist = isAssistLift(name);
+        if (o === "Add weight") {
+          if (assist) { m = a.match(/is about ([\d.]+)–([\d.]+) kg less help/); return out(name, m ? `↓ ${m[1]}–${m[2]} kg assist` : "↓ small step assist", "up", "less help = stronger") }
+          m = a.match(/\(2–5% of ([\d.]+) kg is about/); return out(name, m ? `↑ ${num(+m[1] * 0.02)}–${num(+m[1] * 0.05)} kg` : "↑ small step", "up", m ? "from " + m[1] + " kg" : "weight: no number recorded")
+        }
+        if (o === "Add reps") {
+          const planned = String(r.observation || "").match(/of the (\d+) planned sets reached/);
+          if ((m = a.match(/aim for about (\d+) reps/))) return out(name, `↑ ${m[1]} reps a set`, "up", "same weight");
+          if ((m = a.match(/aim for (\d+) reps on every set/))) return out(name, planned ? `↑ ${planned[1]} × ${m[1]}` : `↑ ${m[1]} reps every set`, "up", planned ? "sets × reps, same weight" : "same weight");
+          return out(name, "↑ reps", "up", "");
+        }
+        if (o === "Reduce") { m = a.match(/\((\d+) → (\d+) sets\)/); return out(name, m ? `↓ 1 set (${m[1]} → ${m[2]})` : "↓ 1 set", "down", "same weight") }
+        if (o === "Change exercise") return out(name, r.alts && r.alts[0] ? "⇄ Swap to " + r.alts[0].name : "⇄ Change exercise", "swap");
+        if (o === "Fix technique") return out(name, "Hold · fix form", "hold");
+        if (o === "Hold") return out(name, "Hold", "hold", "no change");
+        return out(name, t.split(": ").slice(1).join(": ") || "See details", "hold");
+      }
+      if (k === "freq") {
+        const name = t.replace(/^Review /, "").replace(/ frequency$/, "");
+        if ((m = a.match(/move (\d+) of the (\d+) sets of (.+?) from (\w+) to (\w+)\./))) return out(name, `${m[1]} set${m[1] === "1" ? "" : "s"}: ${m[4].slice(0, 3)} → ${m[5].slice(0, 3)}`, "swap", m[3]);
+        return out(name, "Check training days", "hold");
+      }
+      if (k === "distribution") {
+        if ((m = a.match(/take one set off (.+?) \(\w+, (\d+) → (\d+)\) and add one set to (.+?) \(\w+, (\d+) → (\d+)\)/))) return out("Spread of weekly sets", [`↓ 1 set ${m[1]}`, `↑ 1 set ${m[4]}`], "swap");
+        return out("Spread of weekly sets", "Check the spread", "hold");
+      }
+      if (k === "redundant") {
+        const name = t.replace(/^Review overlap: /, "");
+        if ((m = a.match(/consider swapping (.+?) for (.+?)(?: \(or |, which differs)/))) return out(name, `⇄ ${m[1]} → ${m[2]}`, "swap");
+        return out(name, "Check overlap", "hold");
+      }
+      if (k === "muscle-low" || k === "muscle-high") {
+        const name = t.replace(/^Review /, "").replace(/ (training input|workload and recovery)$/, "");
+        if (r.draftSpec && r.draftSpec.kind === "sets") return out(name, "↓ 1 set", "down", "this muscle");
+        return out(name, k === "muscle-low" ? "Low sets? Check your log" : "High workload? Check recovery", "hold");
+      }
+      if (k === "fatigue") return out((MG_FATIGUE[t] || [t])[0], [], "watch");
+      if (k === "run-interaction") return out("Hard runs sit close to leg days", [], "watch");
+      if (k === "programme-review") return out("Check how your routine is built", [], "hold");
+      if (k === "maintain") return out("Keep your routine as it is", [], "up");
+      return out(t, [], "hold");
+    }
+    function adpShortHtml(r, st) {
+      let x; try { x = adpShort(r) } catch (err) { x = { name: r.title, chips: [], tone: "hold", note: "" } }
+      const words = { pending: "Pending", accepted: "Accepted", rejected: "Rejected", saved: "Saved" };
+      return `<summary><span class="rx-top"><b class="rx-name">${esc(x.name)}</b><span class="rx-st rx-st-${esc(st)}">${esc(words[st] || st)}</span></span>`
+        + `<span class="rx-line">${x.chips.map(c => `<span class="rx-chip rx-${x.tone}">${esc(c)}</span>`).join("")}${x.note ? `<span class="rx-note">${esc(x.note)}</span>` : ""}<span class="rx-why">Why?</span></span></summary>`;
+    }
     function adpCardHtml(r) {
       const st = (state.coaching.decisions[r.key] && state.coaching.decisions[r.key].status) || r.status, canDraft = !!(r.draftSpec || r.routineChange);
-      return `<div class="coach-card" data-recommendation="${esc(r.key)}"><div class="between"><h4>${esc(r.title)}</h4><span class="coach-status">${esc(st)}</span></div><span class="coach-tag">${esc(r.type)}</span>${r.outcome ? `<span class="coach-tag">${esc(r.outcome)}</span>` : ""}<span class="confidence">${esc(r.confidence)} confidence</span>`
+      return `<div class="coach-card rx-card" data-recommendation="${esc(r.key)}"><details class="rx-d" data-why="${esc(r.key)}"${adpOpenKeys.has(r.key) ? " open" : ""}>${adpShortHtml(r, st)}<div class="rx-full"><div class="between"><h4>${esc(r.title)}</h4><span class="coach-status">${esc(st)}</span></div><span class="coach-tag">${esc(r.type)}</span>${r.outcome ? `<span class="coach-tag">${esc(r.outcome)}</span>` : ""}<span class="confidence">${esc(r.confidence)} confidence</span>`
         + `<p><b>Proposed change:</b> ${esc(r.action)}</p><p><b>Reason:</b> ${esc(r.observation)} ${esc(r.interpretation)}</p>` + adpRecordsHtml(r.records) + adpAltsHtml(r.alts)
         + `<p><b>Expected benefit:</b> ${esc(r.benefit)}</p><p><b>Possible downside:</b> ${esc(r.downside)}</p>` + adpEvHtml(r.evidence)
-        + `<p class="small muted">${canDraft ? "Accepting opens a before-and-after draft. Nothing in your routine changes until you confirm the draft as a new dated routine version; past workouts and old routine versions are never edited." : "There is no routine change to make for this one, so Accept only records your decision. Nothing is changed automatically."}</p>`
+        + `<p class="small muted">${canDraft ? "Accepting opens a before-and-after draft. Nothing in your routine changes until you confirm the draft as a new dated routine version; past workouts and old routine versions are never edited." : "There is no routine change to make for this one, so Accept only records your decision. Nothing is changed automatically."}</p></div></details>`
         + `<div class="coach-actions"><button data-coach-decision="accepted" data-coach-key="${esc(r.key)}">Accept</button>${r.draftSpec ? `<button data-coach-edit="1" data-coach-key="${esc(r.key)}">Edit</button>` : ""}<button data-coach-decision="rejected" data-coach-key="${esc(r.key)}">Reject</button><button data-coach-decision="saved" data-coach-key="${esc(r.key)}">Save for later</button></div></div>`;
     }
     function adpRecsHtml(recs) {
